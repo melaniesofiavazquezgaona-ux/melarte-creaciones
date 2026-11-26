@@ -1,0 +1,6 @@
+{
+  "name": "MelArte Creaciones",
+  "description": "Catálogo 2026 de MelArte Creaciones: pulseras, llaveros, tobilleras, collares, resina, acrílico, papelería, vinil y sublimación personalizada.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

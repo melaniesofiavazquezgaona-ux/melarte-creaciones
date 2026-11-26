@@ -1,0 +1,441 @@
+import { useEffect, useState } from 'react';
+import {
+  X,
+  Minus,
+  Plus,
+  ShoppingBag,
+  MessageCircle,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
+import {
+  GARMENT_COLORS,
+  ProductItem,
+  THREAD_COLORS,
+  buildWhatsAppUrl,
+  formatGs,
+  getProductImages,
+} from '../data/catalog';
+
+export interface CustomOrderPayload {
+  product: ProductItem;
+  variantLabel?: string;
+  unitPrice: number;
+  quantity: number;
+  selectedColor: string;
+  customNote: string;
+}
+
+interface ProductModalProps {
+  product: ProductItem | null;
+  onClose: () => void;
+  onAddToOrder: (payload: CustomOrderPayload) => void;
+}
+
+export function ProductModal({
+  product,
+  onClose,
+  onAddToOrder,
+}: ProductModalProps) {
+  const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
+  const [quantity, setQuantity] = useState(1);
+  const [selectedColor, setSelectedColor] = useState('');
+  const [customNote, setCustomNote] = useState('');
+  const [activeImgIdx, setActiveImgIdx] = useState(0);
+
+  useEffect(() => {
+    if (!product) return;
+    setSelectedVariantIdx(0);
+    setQuantity(product.minQty ?? 1);
+    setActiveImgIdx(0);
+    setSelectedColor(
+      product.colorPalette === 'hilo'
+        ? 'Lila / Violeta'
+        : product.colorPalette === 'prenda'
+          ? 'Negro'
+          : ''
+    );
+    setCustomNote('');
+  }, [product]);
+
+  useEffect(() => {
+    if (!product) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [product, onClose]);
+
+  if (!product) return null;
+
+  const gallery = getProductImages(product);
+  const safeImgIdx = Math.min(activeImgIdx, Math.max(0, gallery.length - 1));
+  const currentImg = gallery[safeImgIdx] ?? product.image;
+
+  const activeVariant = product.variants?.[selectedVariantIdx];
+  const unitPrice = activeVariant ? activeVariant.price : product.price;
+  const minQty = product.minQty ?? 1;
+  const total = unitPrice * quantity;
+
+  const swatches =
+    product.colorPalette === 'prenda'
+      ? GARMENT_COLORS
+      : product.colorPalette === 'hilo'
+        ? THREAD_COLORS
+        : null;
+
+  const handleAdd = () => {
+    onAddToOrder({
+      product,
+      variantLabel: activeVariant?.label,
+      unitPrice,
+      quantity,
+      selectedColor: selectedColor.trim(),
+      customNote: customNote.trim(),
+    });
+    onClose();
+  };
+
+  const whatsappDirectUrl = buildWhatsAppUrl(
+    [
+      'Hola MelArte Creaciones! Quiero pedir este producto personalizado:',
+      `• Producto: ${product.name}`,
+      activeVariant ? `• Opción: ${activeVariant.label}` : null,
+      `• Cantidad: ${quantity}`,
+      selectedColor ? `• Color: ${selectedColor}` : null,
+      customNote ? `• Personalización / Detalles: ${customNote}` : null,
+      product.isConsultPrice
+        ? '• Precio: A consultar'
+        : `• Total estimado: ${formatGs(total)}`,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  );
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#141118]/60 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-product-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="relative w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-2xl bg-[#FDFBF9] border border-[#E6DDD3] shadow-2xl">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Cerrar ventana"
+          className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/90 border border-[#E6DDD3] text-[#141118] flex items-center justify-center hover:bg-[#F6F0FA] hover:text-[#4B1D74] transition-colors cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
+        <div className="grid grid-cols-1 md:grid-cols-12">
+          {/* Left: Product Image Gallery */}
+          <div className="md:col-span-5 bg-[#F6F1EB] p-5 flex flex-col justify-between border-b md:border-b-0 md:border-r border-[#E6DDD3]">
+            <div>
+              <div className="relative aspect-[4/3] md:aspect-square rounded-xl overflow-hidden bg-white border border-[#E6DDD3]">
+                <img
+                  src={currentImg}
+                  alt={`${product.name} - foto ${safeImgIdx + 1}`}
+                  className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
+
+                {gallery.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveImgIdx((prev) =>
+                          prev === 0 ? gallery.length - 1 : prev - 1
+                        )
+                      }
+                      aria-label="Foto anterior"
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 border border-[#E6DDD3] text-[#1E0A33] flex items-center justify-center shadow-xs hover:bg-[#EFE6FA] hover:text-[#4B1D74] transition-colors cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveImgIdx((prev) => (prev + 1) % gallery.length)
+                      }
+                      aria-label="Siguiente foto"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 border border-[#E6DDD3] text-[#1E0A33] flex items-center justify-center shadow-xs hover:bg-[#EFE6FA] hover:text-[#4B1D74] transition-colors cursor-pointer"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                    <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-[#141118]/75 text-white text-[11px] font-medium tabular-nums">
+                      {safeImgIdx + 1} / {gallery.length}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {gallery.length > 1 && (
+                <div
+                  className="mt-3 flex flex-wrap gap-2"
+                  aria-label="Galería de fotos del producto"
+                >
+                  {gallery.map((imgUrl, idx) => {
+                    const isCurrent = idx === safeImgIdx;
+                    return (
+                      <button
+                        key={`${imgUrl}-${idx}`}
+                        type="button"
+                        onClick={() => setActiveImgIdx(idx)}
+                        aria-label={`Ver foto ${idx + 1}`}
+                        aria-pressed={isCurrent}
+                        className={`w-12 h-12 rounded-lg overflow-hidden border bg-white transition-all cursor-pointer ${
+                          isCurrent
+                            ? 'border-[#4B1D74] ring-2 ring-[#4B1D74]/30'
+                            : 'border-[#D7C8B8] opacity-75 hover:opacity-100'
+                        }`}
+                      >
+                        <img
+                          src={imgUrl}
+                          alt={`${product.name} miniatura ${idx + 1}`}
+                          className="w-full h-full object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4 space-y-1.5 text-xs text-[#5A5260]">
+              {product.isWholesale && (
+                <p className="font-medium text-[#4B1D74]">
+                  Pedido al por mayor: mínimo {minQty} unidades. Incluye tarjeta
+                  personalizada en pulseras y souvenirs.
+                </p>
+              )}
+              {product.sizeInfo && (
+                <p>
+                  <strong className="text-[#141118]">Medida / Talle:</strong>{' '}
+                  {product.sizeInfo}
+                </p>
+              )}
+              <p>
+                Las imágenes son referenciales; realizamos el diseño y los
+                colores enteramente a tu gusto.
+              </p>
+            </div>
+          </div>
+
+          {/* Right: Contiguous Purchase & Customization Module */}
+          <div className="md:col-span-7 p-6 sm:p-7 flex flex-col justify-between gap-5">
+            <div className="space-y-5">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#7242A6] mb-1">
+                  {product.subcategory}
+                </p>
+                <h3
+                  id="modal-product-title"
+                  className="font-serif text-2xl sm:text-3xl font-semibold text-[#141118] leading-tight mb-2"
+                >
+                  {product.name}
+                </h3>
+                <p className="text-xl font-bold text-[#141118] tabular-nums">
+                  {product.isConsultPrice
+                    ? 'Precio a consultar'
+                    : `${formatGs(unitPrice)} ${product.isWholesale ? 'c/u' : ''}`}
+                </p>
+                <p className="text-sm text-[#5A5260] mt-2 leading-relaxed">
+                  {product.description}
+                </p>
+              </div>
+
+              {/* Variants Selector */}
+              {product.variants && product.variants.length > 0 && (
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#141118] mb-2">
+                    Elegir opción / tamaño
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {product.variants.map((v, idx) => {
+                      const active = idx === selectedVariantIdx;
+                      return (
+                        <button
+                          key={v.label}
+                          type="button"
+                          onClick={() => setSelectedVariantIdx(idx)}
+                          className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-left text-xs sm:text-sm transition-colors cursor-pointer ${
+                            active
+                              ? 'border-[#4B1D74] bg-[#F6F0FA] text-[#2F104B] font-semibold'
+                              : 'border-[#E6DDD3] bg-white text-[#141118] hover:border-[#9C72C9]'
+                          }`}
+                        >
+                          <span className="truncate pr-2">{v.label}</span>
+                          <span className="tabular-nums shrink-0 font-semibold">
+                            {formatGs(v.price)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Color Swatches or Color Input */}
+              {swatches ? (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[#141118]">
+                      Color disponible
+                    </span>
+                    <span className="text-xs font-medium text-[#4B1D74]">
+                      {selectedColor}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {swatches.map((swatch) => {
+                      const active = selectedColor === swatch.name;
+                      return (
+                        <button
+                          key={swatch.name}
+                          type="button"
+                          title={swatch.name}
+                          aria-label={`Color ${swatch.name}`}
+                          onClick={() => setSelectedColor(swatch.name)}
+                          className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform cursor-pointer ${
+                            swatch.border ? 'border border-[#D7C8B8]' : ''
+                          } ${
+                            active
+                              ? 'ring-2 ring-offset-2 ring-[#4B1D74] scale-110'
+                              : 'hover:scale-105'
+                          }`}
+                          style={{ backgroundColor: swatch.hex }}
+                        >
+                          {active && (
+                            <Check
+                              className={`w-4 h-4 ${
+                                swatch.name === 'Blanco' ||
+                                swatch.name === 'Celeste' ||
+                                swatch.name === 'Verde Menta' ||
+                                swatch.name === 'Amarillo' ||
+                                swatch.name === 'Beige' ||
+                                swatch.name === 'Gris Claro' ||
+                                swatch.name === 'Gris Melange'
+                                  ? 'text-[#141118]'
+                                  : 'text-white'
+                              }`}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label
+                    htmlFor="custom-color-input"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#141118] mb-1.5"
+                  >
+                    Tonos o colores preferidos (opcional)
+                  </label>
+                  <input
+                    id="custom-color-input"
+                    type="text"
+                    value={selectedColor}
+                    onChange={(e) => setSelectedColor(e.target.value)}
+                    placeholder="Ej: Lila pastel, blanco y detalles dorados"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#D7C8B8] bg-white text-sm text-[#141118] placeholder:text-[#8E8494] focus:outline-none focus:border-[#4B1D74]"
+                  />
+                </div>
+              )}
+
+              {/* Personalization Text */}
+              <div>
+                <label
+                  htmlFor="custom-note-input"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#141118] mb-1.5"
+                >
+                  Especificar iniciales, dijes, frase o diseño
+                </label>
+                <textarea
+                  id="custom-note-input"
+                  rows={2}
+                  value={customNote}
+                  onChange={(e) => setCustomNote(e.target.value)}
+                  placeholder={product.customPlaceholder}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#D7C8B8] bg-white text-sm text-[#141118] placeholder:text-[#8E8494] focus:outline-none focus:border-[#4B1D74]"
+                />
+              </div>
+
+              {/* Quantity Stepper */}
+              <div className="flex items-center justify-between pt-2 border-t border-[#E6DDD3]">
+                <div>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#141118] block">
+                    Cantidad
+                  </span>
+                  {minQty > 1 && (
+                    <span className="text-xs text-[#5A5260]">
+                      Mínimo {minQty} unidades
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => Math.max(minQty, q - 1))}
+                    disabled={quantity <= minQty}
+                    aria-label="Disminuir cantidad"
+                    className="w-10 h-10 rounded-xl border border-[#D7C8B8] flex items-center justify-center text-[#141118] hover:bg-[#F6F1EB] disabled:opacity-40 cursor-pointer"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <span className="w-10 text-center font-semibold text-base tabular-nums text-[#141118]">
+                    {quantity}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => q + 1)}
+                    aria-label="Aumentar cantidad"
+                    className="w-10 h-10 rounded-xl border border-[#D7C8B8] flex items-center justify-center text-[#141118] hover:bg-[#F6F1EB] cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Primary Actions */}
+            <div className="pt-2 space-y-2.5">
+              <button
+                type="button"
+                onClick={handleAdd}
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] rounded-xl bg-[#4B1D74] text-white text-sm font-semibold hover:bg-[#2F104B] transition-colors cursor-pointer"
+              >
+                <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+                <span>
+                  Agregar al Pedido
+                  {!product.isConsultPrice && ` · ${formatGs(total)}`}
+                </span>
+              </button>
+
+              <a
+                href={whatsappDirectUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-xl bg-[#141118] text-white text-sm font-medium hover:bg-[#2B2533] transition-colors"
+              >
+                <MessageCircle className="w-4 h-4 text-[#C8AEE8]" aria-hidden="true" />
+                <span>Pedir este artículo directo por WhatsApp</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

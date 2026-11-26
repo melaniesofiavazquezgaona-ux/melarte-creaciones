@@ -1,0 +1,158 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Helpers
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 2
+        && id.size() <= 100
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'melaniesofiavazquezgaona@gmail.com';
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'pulseras',
+        'llaveros',
+        'tobilleras-colgantes',
+        'collares',
+        'resina-acrilico',
+        'polaroid-cuadros',
+        'papeleria-vinil',
+        'sublimacion'
+      ];
+    }
+
+    function isValidPalette(p) {
+      return p in ['hilo', 'prenda', 'general'];
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'category',
+          'subcategory',
+          'price',
+          'isWholesale',
+          'isConsultPrice',
+          'description',
+          'image',
+          'colorPalette',
+          'active',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'category',
+          'subcategory',
+          'price',
+          'priceNote',
+          'minQty',
+          'isWholesale',
+          'isConsultPrice',
+          'sizeInfo',
+          'description',
+          'image',
+          'images',
+          'colorPalette',
+          'customPlaceholder',
+          'active',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && isValidCategory(data.category)
+        && data.subcategory is string && data.subcategory.size() >= 1 && data.subcategory.size() <= 80
+        && data.price is number && data.price >= 0 && data.price <= 50000000
+        && (!('priceNote' in data) || (data.priceNote is string && data.priceNote.size() <= 60))
+        && (!('minQty' in data) || (data.minQty is number && data.minQty >= 1 && data.minQty <= 10000))
+        && data.isWholesale is bool
+        && data.isConsultPrice is bool
+        && (!('sizeInfo' in data) || (data.sizeInfo is string && data.sizeInfo.size() <= 80))
+        && data.description is string && data.description.size() >= 2 && data.description.size() <= 600
+        && data.image is string && data.image.size() >= 1 && data.image.size() <= 350000
+        && (!('images' in data) || (
+          data.images is list
+          && data.images.size() <= 6
+          && (data.images.size() == 0 || (data.images[0] is string && data.images[0].size() >= 1 && data.images[0].size() <= 350000))
+        ))
+        && isValidPalette(data.colorPalette)
+        && (!('customPlaceholder' in data) || (data.customPlaceholder is string && data.customPlaceholder.size() <= 200))
+        && data.active is bool
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().id == productId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'category',
+          'subcategory',
+          'price',
+          'priceNote',
+          'minQty',
+          'isWholesale',
+          'isConsultPrice',
+          'sizeInfo',
+          'description',
+          'image',
+          'images',
+          'colorPalette',
+          'customPlaceholder',
+          'active',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+  }
+}

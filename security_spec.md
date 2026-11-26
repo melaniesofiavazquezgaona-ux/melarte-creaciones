@@ -1,0 +1,21 @@
+# Security Specification — MelArte Creaciones
+
+## 1. Data Invariants
+1. **Owner-Only Catalog Writes**: Only the authenticated, email-verified store owner (`melaniesofiavazquezgaona@gmail.com`) may create, update, or delete documents in `/products/{productId}`.
+2. **Public Visibility Isolation**: Unauthenticated shoppers and non-admin users may only read (`get` / `list`) products where `active == true`. Inactive/hidden products are readable exclusively by the verified admin.
+3. **Strict Schema & Size Boundaries**: Every product document must match the `CatalogProduct` blueprint (`id`, `name`, `category`, `subcategory`, `price`, `isWholesale`, `isConsultPrice`, `description`, `image`, optional `images` list of up to 6 gallery images, `colorPalette`, `active`, `ownerUid`, `createdAt`, `updatedAt`), with strict string length limits and `hasOnly` key checks.
+4. **Temporal & Identity Integrity**: `ownerUid` must match `request.auth.uid` on create and remain immutable on update; `createdAt` must equal `request.time` on create and remain immutable on update; `updatedAt` must equal `request.time` on every write.
+
+## 2. "Dirty Dozen" Adversarial Payloads (All Must Return PERMISSION_DENIED)
+1. Unauthenticated `create` to `/products/test_1` (fails `isAdmin()`).
+2. Authenticated non-admin (`other@gmail.com`) `create` to `/products/test_2` (fails email check).
+3. Spoofed admin email with `email_verified: false` (fails `email_verified == true`).
+4. Admin `create` with a ghost/shadow field `{ ..., isFeatured: true }` (fails `keys().hasOnly(...)`).
+5. Admin `create` with mismatched `id` vs path `/products/abc` (`id: "xyz"`).
+6. Admin `create` with invalid document ID `/products/bad$id` (fails `isValidId`).
+7. Admin `create` with spoofed `ownerUid: "someone_else"` (fails `ownerUid == request.auth.uid`).
+8. Admin `create` with client-forged `createdAt` timestamp instead of `request.time`.
+9. Admin `create` with oversized `image` (>350,000 bytes) or oversized `name` (>140 chars).
+10. Admin `update` attempting to mutate `createdAt` or `ownerUid`.
+11. Public shopper `list` query without filtering `active == true` (rules reject listing inactive documents).
+12. Any read or write to undeclared collections (e.g. `/admins/1`, `/orders/1`) caught by default-deny catch-all.

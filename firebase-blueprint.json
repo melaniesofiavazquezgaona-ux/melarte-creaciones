@@ -1,0 +1,138 @@
+{
+  "entities": {
+    "CatalogProduct": {
+      "title": "CatalogProduct",
+      "description": "Producto del catálogo de MelArte Creaciones gestionado desde el panel privado.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador único del producto."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Nombre comercial del producto."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "pulseras",
+            "llaveros",
+            "tobilleras-colgantes",
+            "collares",
+            "resina-acrilico",
+            "polaroid-cuadros",
+            "papeleria-vinil",
+            "sublimacion"
+          ],
+          "description": "Categoría principal del catálogo."
+        },
+        "subcategory": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Subcategoría descriptiva."
+        },
+        "price": {
+          "type": "number",
+          "description": "Precio unitario en Guaraníes (0 si es a consultar)."
+        },
+        "priceNote": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Nota opcional de precio (ej. c/u desde 12 u.)."
+        },
+        "minQty": {
+          "type": "number",
+          "description": "Cantidad mínima de compra."
+        },
+        "isWholesale": {
+          "type": "boolean",
+          "description": "Indica si es venta al por mayor."
+        },
+        "isConsultPrice": {
+          "type": "boolean",
+          "description": "Indica si el precio es a consultar."
+        },
+        "sizeInfo": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Medidas o talles disponibles."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 600,
+          "description": "Descripción del producto."
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 350000,
+          "description": "Ruta local, URL https o imagen optimizada en base64."
+        },
+        "images": {
+          "type": "array",
+          "description": "Lista de hasta 6 fotos adicionales del producto para la galería."
+        },
+        "colorPalette": {
+          "type": "string",
+          "enum": ["hilo", "prenda", "general"],
+          "description": "Paleta de colores aplicable en el modal de personalización."
+        },
+        "customPlaceholder": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Texto guía para la personalización del cliente."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Define si el producto es visible en el catálogo público."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID de la administradora creadora del registro."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación (serverTimestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización (serverTimestamp)."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "subcategory",
+        "price",
+        "isWholesale",
+        "isConsultPrice",
+        "description",
+        "image",
+        "colorPalette",
+        "active",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/CatalogProduct" },
+      "description": "Productos personalizados creados o editados por la propietaria desde el panel privado."
+    }
+  }
+}

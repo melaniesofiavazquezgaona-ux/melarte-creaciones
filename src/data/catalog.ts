@@ -1,4 +1,4 @@
-export type CategoryId =
+export type BaseCategoryId =
   | 'todas'
   | 'pulseras'
   | 'llaveros'
@@ -8,6 +8,13 @@ export type CategoryId =
   | 'polaroid-cuadros'
   | 'papeleria-vinil'
   | 'sublimacion';
+
+export type CategoryId = string;
+
+export interface CategoryOption {
+  id: CategoryId;
+  label: string;
+}
 
 export interface ColorOption {
   name: string;
@@ -23,7 +30,7 @@ export interface ProductVariant {
 export interface ProductItem {
   id: string;
   name: string;
-  category: Exclude<CategoryId, 'todas'>;
+  category: CategoryId;
   subcategory: string;
   price: number;
   priceNote?: string;

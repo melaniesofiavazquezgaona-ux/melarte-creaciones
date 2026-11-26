@@ -20,17 +20,10 @@
         },
         "category": {
           "type": "string",
-          "enum": [
-            "pulseras",
-            "llaveros",
-            "tobilleras-colgantes",
-            "collares",
-            "resina-acrilico",
-            "polaroid-cuadros",
-            "papeleria-vinil",
-            "sublimacion"
-          ],
-          "description": "Categoría principal del catálogo."
+          "minLength": 2,
+          "maxLength": 60,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Categoría principal del catálogo o sección de temporada."
         },
         "subcategory": {
           "type": "string",
@@ -127,12 +120,64 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "CatalogCategory": {
+      "title": "CatalogCategory",
+      "description": "Sección personalizada o campaña de temporada (ej. Navidad, Día de la Amistad) gestionada desde el panel privado.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador único de la sección."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 50,
+          "description": "Nombre visible de la sección en el catálogo."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Indica si la sección es visible para los clientes."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID de la administradora creadora de la sección."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación (serverTimestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización (serverTimestamp)."
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "active",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/CatalogProduct" },
       "description": "Productos personalizados creados o editados por la propietaria desde el panel privado."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/CatalogCategory" },
+      "description": "Secciones personalizadas y campañas de temporada (Navidad, Día de la Amistad, etc.)."
     }
   }
 }

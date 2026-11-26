@@ -9,13 +9,15 @@ import { ContactFooter } from './components/ContactFooter';
 import { CustomOrderPayload, ProductModal } from './components/ProductModal';
 import { CartEntry, OrderDrawer } from './components/OrderDrawer';
 import { AdminPanelModal } from './components/AdminPanelModal';
-import { CategoryId, PRODUCTS, ProductItem } from './data/catalog';
+import { CATEGORIES, CategoryId, PRODUCTS, ProductItem } from './data/catalog';
 import {
+  CloudCategoryDoc,
   CloudProductDoc,
   OperationType,
   db,
   handleFirestoreError,
   mergeCatalogProducts,
+  mergeCategories,
 } from './firebase';
 
 const STORAGE_KEY = 'melarte_pedido_2026_v1';
@@ -29,6 +31,7 @@ export default function App() {
   );
   const [toastProduct, setToastProduct] = useState<string | null>(null);
   const [cloudProducts, setCloudProducts] = useState<CloudProductDoc[]>([]);
+  const [cloudCategories, setCloudCategories] = useState<CloudCategoryDoc[]>([]);
 
   const [cartItems, setCartItems] = useState<CartEntry[]>(() => {
     try {
@@ -81,10 +84,44 @@ export default function App() {
     return () => unsub();
   }, []);
 
+  // Subscribe to published custom seasonal categories in Firestore
+  useEffect(() => {
+    const path = 'categories';
+    const q = query(collection(db, path), where('active', '==', true));
+    const unsub = onSnapshot(
+      q,
+      (snapshot) => {
+        const docs: CloudCategoryDoc[] = [];
+        snapshot.forEach((docSnap) => {
+          docs.push(docSnap.data() as CloudCategoryDoc);
+        });
+        setCloudCategories(docs);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, path);
+      }
+    );
+    return () => unsub();
+  }, []);
+
   const mergedProducts = useMemo(
     () => mergeCatalogProducts(PRODUCTS, cloudProducts),
     [cloudProducts]
   );
+
+  const mergedCategories = useMemo(
+    () => mergeCategories(CATEGORIES, cloudCategories),
+    [cloudCategories]
+  );
+
+  useEffect(() => {
+    if (
+      selectedCategory !== 'todas' &&
+      !mergedCategories.some((c) => c.id === selectedCategory)
+    ) {
+      setSelectedCategory('todas');
+    }
+  }, [mergedCategories, selectedCategory]);
 
   const showToast = (productName: string) => {
     setToastProduct(productName);
@@ -206,6 +243,7 @@ export default function App() {
 
         <CatalogSection
           products={mergedProducts}
+          categories={mergedCategories}
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
           onSelectProduct={(product) => setActiveProduct(product)}

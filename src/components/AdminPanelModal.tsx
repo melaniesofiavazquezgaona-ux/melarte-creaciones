@@ -29,6 +29,7 @@ import {
   AlertCircle,
   Star,
   Link2,
+  FolderPlus,
 } from 'lucide-react';
 import {
   CATEGORIES,
@@ -40,6 +41,7 @@ import {
 } from '../data/catalog';
 import {
   ADMIN_EMAIL,
+  CloudCategoryDoc,
   CloudProductDoc,
   OperationType,
   auth,
@@ -57,7 +59,7 @@ interface ProductFormState {
   editingId: string | null;
   isBaseOverride: boolean;
   name: string;
-  category: Exclude<CategoryId, 'todas'>;
+  category: CategoryId;
   subcategory: string;
   price: string;
   priceNote: string;
@@ -175,6 +177,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState('');
   const [cloudProducts, setCloudProducts] = useState<CloudProductDoc[]>([]);
+  const [cloudCategories, setCloudCategories] = useState<CloudCategoryDoc[]>([]);
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [formMessage, setFormMessage] = useState<{
@@ -182,7 +185,15 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
     text: string;
   } | null>(null);
   const [adminSearch, setAdminSearch] = useState('');
-  const [listTab, setListTab] = useState<'cloud' | 'base'>('cloud');
+  const [listTab, setListTab] = useState<'cloud' | 'base' | 'sections'>('cloud');
+
+  const [sectionLabelInput, setSectionLabelInput] = useState('');
+  const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
+  const [sectionSaving, setSectionSaving] = useState(false);
+  const [sectionMessage, setSectionMessage] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (currentUser) => {
@@ -207,6 +218,25 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
           docs.push(docSnap.data() as CloudProductDoc);
         });
         setCloudProducts(docs);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, path);
+      }
+    );
+    return () => unsub();
+  }, [isOpen, isAuthorizedAdmin]);
+
+  useEffect(() => {
+    if (!isOpen || !isAuthorizedAdmin) return;
+    const path = 'categories';
+    const unsub = onSnapshot(
+      collection(db, path),
+      (snapshot) => {
+        const docs: CloudCategoryDoc[] = [];
+        snapshot.forEach((docSnap) => {
+          docs.push(docSnap.data() as CloudCategoryDoc);
+        });
+        setCloudCategories(docs);
       },
       (error) => {
         handleFirestoreError(error, OperationType.LIST, path);
@@ -567,6 +597,89 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
     }
   };
 
+  const handleSaveSection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !isAuthorizedAdmin) return;
+    setSectionMessage(null);
+
+    const label = sectionLabelInput.trim().slice(0, 50);
+    if (label.length < 2) {
+      setSectionMessage({
+        type: 'error',
+        text: 'Escribe un nombre de al menos 2 letras (ej. Navidad o Día de la Amistad).',
+      });
+      return;
+    }
+
+    setSectionSaving(true);
+    try {
+      if (editingSectionId) {
+        await updateDoc(doc(db, 'categories', editingSectionId), {
+          label,
+          updatedAt: serverTimestamp(),
+        });
+        setSectionMessage({
+          type: 'success',
+          text: `Sección "${label}" actualizada.`,
+        });
+      } else {
+        const newId = slugifyId(label).slice(0, 58);
+        const safeId = newId === 'todas' ? `sec-${Date.now().toString(36)}` : newId;
+        await setDoc(doc(db, 'categories', safeId), {
+          id: safeId,
+          label,
+          active: true,
+          ownerUid: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        setForm((prev) => ({ ...prev, category: safeId }));
+        setSectionMessage({
+          type: 'success',
+          text: `Sección "${label}" creada y seleccionada en el formulario para agregar productos.`,
+        });
+      }
+      setSectionLabelInput('');
+      setEditingSectionId(null);
+    } catch (err) {
+      handleFirestoreError(
+        err,
+        editingSectionId ? OperationType.UPDATE : OperationType.CREATE,
+        'categories'
+      );
+    } finally {
+      setSectionSaving(false);
+    }
+  };
+
+  const handleToggleSectionVisibility = async (sec: CloudCategoryDoc) => {
+    if (!isAuthorizedAdmin) return;
+    try {
+      await updateDoc(doc(db, 'categories', sec.id), {
+        active: !sec.active,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `categories/${sec.id}`);
+    }
+  };
+
+  const handleDeleteSection = async (sec: CloudCategoryDoc) => {
+    if (!isAuthorizedAdmin) return;
+    try {
+      await deleteDoc(doc(db, 'categories', sec.id));
+      if (editingSectionId === sec.id) {
+        setEditingSectionId(null);
+        setSectionLabelInput('');
+      }
+      if (form.category === sec.id) {
+        setForm((prev) => ({ ...prev, category: 'pulseras' }));
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `categories/${sec.id}`);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#141118]/70 backdrop-blur-xs"
@@ -739,23 +852,34 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-[#1E0A33] mb-1">
-                      Categoría *
+                      Categoría o Sección *
                     </label>
                     <select
                       value={form.category}
                       onChange={(e) =>
                         setForm((prev) => ({
                           ...prev,
-                          category: e.target.value as Exclude<CategoryId, 'todas'>,
+                          category: e.target.value,
                         }))
                       }
                       className="w-full px-3 py-2.5 rounded-xl border border-[#D4BFEA] bg-[#FAF7FD] text-sm focus:outline-none focus:border-[#4B1D74]"
                     >
-                      {CATEGORIES.filter((c) => c.id !== 'todas').map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.label}
-                        </option>
-                      ))}
+                      {cloudCategories.length > 0 && (
+                        <optgroup label="Secciones de temporada / personalizadas">
+                          {cloudCategories.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.label} {!c.active ? '(oculta)' : ''}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      <optgroup label="Categorías principales">
+                        {CATEGORIES.filter((c) => c.id !== 'todas').map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </optgroup>
                     </select>
                   </div>
 
@@ -1067,45 +1191,217 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
 
               {/* Right: Manage Existing & Added Products */}
               <div className="lg:col-span-7 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="inline-flex p-1 rounded-xl bg-[#EFE6FA] border border-[#DEC9F2]">
+                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                  <div className="inline-flex flex-wrap p-1 rounded-xl bg-[#EFE6FA] border border-[#DEC9F2]">
                     <button
                       type="button"
                       onClick={() => setListTab('cloud')}
-                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                         listTab === 'cloud'
                           ? 'bg-[#4B1D74] text-white'
                           : 'text-[#4B3D5C]'
                       }`}
                     >
-                      Tus agregados / editados ({cloudProducts.length})
+                      Agregados / editados ({cloudProducts.length})
                     </button>
                     <button
                       type="button"
                       onClick={() => setListTab('base')}
-                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                         listTab === 'base'
                           ? 'bg-[#4B1D74] text-white'
                           : 'text-[#4B3D5C]'
                       }`}
                     >
-                      Catálogo Base 2026 ({PRODUCTS.length})
+                      Catálogo Base ({PRODUCTS.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setListTab('sections')}
+                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                        listTab === 'sections'
+                          ? 'bg-[#4B1D74] text-white'
+                          : 'text-[#4B3D5C]'
+                      }`}
+                    >
+                      <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Secciones ({cloudCategories.length})</span>
                     </button>
                   </div>
 
-                  <div className="relative flex-1 max-w-xs">
-                    <Search className="w-4 h-4 text-[#7242A6] absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="search"
-                      value={adminSearch}
-                      onChange={(e) => setAdminSearch(e.target.value)}
-                      placeholder="Buscar producto..."
-                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#D4BFEA] bg-white text-xs focus:outline-none focus:border-[#4B1D74]"
-                    />
-                  </div>
+                  {listTab !== 'sections' && (
+                    <div className="relative flex-1 max-w-xs">
+                      <Search className="w-4 h-4 text-[#7242A6] absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="search"
+                        value={adminSearch}
+                        onChange={(e) => setAdminSearch(e.target.value)}
+                        placeholder="Buscar producto..."
+                        className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#D4BFEA] bg-white text-xs focus:outline-none focus:border-[#4B1D74]"
+                      />
+                    </div>
+                  )}
                 </div>
 
-                {listTab === 'cloud' ? (
+                {listTab === 'sections' ? (
+                  <div className="space-y-4">
+                    <form
+                      onSubmit={handleSaveSection}
+                      className="rounded-2xl bg-white border border-[#DFCFF0] p-4 sm:p-5 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <h4 className="font-serif text-xl font-semibold text-[#1E0A33]">
+                            {editingSectionId
+                              ? 'Renombrar sección'
+                              : 'Crear sección de temporada'}
+                          </h4>
+                          <p className="text-xs text-[#5A4B6C]">
+                            Crea pestañas nuevas como «Navidad», «Día de la Amistad», «San Valentín» o «Día de la Madre».
+                          </p>
+                        </div>
+                        {editingSectionId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingSectionId(null);
+                              setSectionLabelInput('');
+                              setSectionMessage(null);
+                            }}
+                            className="text-xs font-semibold text-[#7242A6] hover:underline cursor-pointer shrink-0"
+                          >
+                            Cancelar
+                          </button>
+                        )}
+                      </div>
+
+                      {sectionMessage && (
+                        <div
+                          role="status"
+                          className={`flex items-start gap-2 rounded-xl p-2.5 text-xs font-medium border ${
+                            sectionMessage.type === 'success'
+                              ? 'bg-[#EFE6FA] border-[#C8AEE8] text-[#2F104B]'
+                              : 'bg-red-50 border-red-200 text-red-800'
+                          }`}
+                        >
+                          <span>{sectionMessage.text}</span>
+                        </div>
+                      )}
+
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          required
+                          maxLength={50}
+                          value={sectionLabelInput}
+                          onChange={(e) => setSectionLabelInput(e.target.value)}
+                          placeholder="Ej: Navidad, Día de la Amistad..."
+                          className="flex-1 px-3.5 py-2.5 rounded-xl border border-[#D4BFEA] bg-[#FAF7FD] text-sm focus:outline-none focus:border-[#4B1D74]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={sectionSaving}
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#4B1D74] text-white text-xs font-semibold hover:bg-[#2F104B] disabled:opacity-50 cursor-pointer shrink-0"
+                        >
+                          <Plus className="w-4 h-4" aria-hidden="true" />
+                          <span>
+                            {sectionSaving
+                              ? 'Guardando...'
+                              : editingSectionId
+                                ? 'Guardar nombre'
+                                : 'Crear sección'}
+                          </span>
+                        </button>
+                      </div>
+                    </form>
+
+                    {cloudCategories.length === 0 ? (
+                      <div className="rounded-2xl bg-white border border-[#DFCFF0] p-7 text-center">
+                        <p className="font-serif text-lg font-semibold text-[#1E0A33] mb-1">
+                          Aún no creaste secciones de temporada
+                        </p>
+                        <p className="text-xs text-[#4B3D5C]">
+                          Cuando crees una arriba (por ejemplo «Navidad»), aparecerá como una pestaña en tu catálogo y podrás elegirla al agregar productos.
+                        </p>
+                      </div>
+                    ) : (
+                      <ul className="space-y-2.5">
+                        {cloudCategories.map((sec) => (
+                          <li
+                            key={sec.id}
+                            className="rounded-xl bg-white border border-[#DFCFF0] p-3.5 flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-[#1E0A33] truncate">
+                                {sec.label}
+                              </p>
+                              <p className="text-xs text-[#5A4B6C]">
+                                {sec.active ? 'Visible en catálogo' : 'Oculta temporalmente'}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setForm({
+                                    ...EMPTY_FORM,
+                                    category: sec.id,
+                                  });
+                                  setFormMessage({
+                                    type: 'success',
+                                    text: `Completa los datos para agregar un producto a "${sec.label}".`,
+                                  });
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-[#EFE6FA] text-[#4B1D74] text-xs font-semibold hover:bg-[#E2CCF6] cursor-pointer"
+                              >
+                                + Producto
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingSectionId(sec.id);
+                                  setSectionLabelInput(sec.label);
+                                  setSectionMessage(null);
+                                }}
+                                title="Renombrar"
+                                aria-label={`Renombrar ${sec.label}`}
+                                className="p-2 rounded-lg border border-[#D4BFEA] text-[#4B1D74] hover:bg-[#EFE6FA] cursor-pointer"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleSectionVisibility(sec)}
+                                title={sec.active ? 'Ocultar sección' : 'Mostrar sección'}
+                                aria-label={
+                                  sec.active
+                                    ? `Ocultar ${sec.label}`
+                                    : `Mostrar ${sec.label}`
+                                }
+                                className="p-2 rounded-lg border border-[#D4BFEA] text-[#4B1D74] hover:bg-[#EFE6FA] cursor-pointer"
+                              >
+                                {sec.active ? (
+                                  <Eye className="w-4 h-4" />
+                                ) : (
+                                  <EyeOff className="w-4 h-4" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteSection(sec)}
+                                title="Eliminar sección"
+                                aria-label={`Eliminar ${sec.label}`}
+                                className="p-2 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ) : listTab === 'cloud' ? (
                   filteredCloud.length === 0 ? (
                     <div className="rounded-2xl bg-white border border-[#DFCFF0] p-8 text-center">
                       <p className="font-serif text-xl font-semibold text-[#1E0A33] mb-1">
@@ -1113,7 +1409,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                       </p>
                       <p className="text-xs text-[#4B3D5C]">
                         Usa el formulario de la izquierda para agregar un producto
-                        nuevo, o cambia a la pestaña “Catálogo Base 2026” para
+                        nuevo, o cambia a la pestaña “Catálogo Base” para
                         editar precios u ocultar cualquiera de los existentes.
                       </p>
                     </div>

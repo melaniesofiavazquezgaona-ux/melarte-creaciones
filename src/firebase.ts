@@ -2,7 +2,7 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
-import { CategoryId, ProductItem } from './data/catalog';
+import { CategoryId, CategoryOption, ProductItem } from './data/catalog';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -81,7 +81,7 @@ testConnection();
 export interface CloudProductDoc {
   id: string;
   name: string;
-  category: Exclude<CategoryId, 'todas'>;
+  category: CategoryId;
   subcategory: string;
   price: number;
   priceNote?: string;
@@ -98,6 +98,28 @@ export interface CloudProductDoc {
   ownerUid: string;
   createdAt?: unknown;
   updatedAt?: unknown;
+}
+
+export interface CloudCategoryDoc {
+  id: string;
+  label: string;
+  active: boolean;
+  ownerUid: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export function mergeCategories(
+  baseCategories: CategoryOption[],
+  cloudCategories: CloudCategoryDoc[]
+): CategoryOption[] {
+  const baseIds = new Set(baseCategories.map((c) => c.id));
+  const customActive: CategoryOption[] = cloudCategories
+    .filter((c) => c.active && !baseIds.has(c.id) && c.id !== 'todas')
+    .map((c) => ({ id: c.id, label: c.label }));
+
+  const [allTab, ...restBase] = baseCategories;
+  return allTab ? [allTab, ...customActive, ...restBase] : [...customActive, ...baseCategories];
 }
 
 export function mergeCatalogProducts(

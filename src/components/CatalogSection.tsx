@@ -10,8 +10,8 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import {
-  CATEGORIES,
   CategoryId,
+  CategoryOption,
   ProductItem,
   buildWhatsAppUrl,
   formatGs,
@@ -20,6 +20,7 @@ import {
 
 interface CatalogSectionProps {
   products: ProductItem[];
+  categories: CategoryOption[];
   selectedCategory: CategoryId;
   onSelectCategory: (cat: CategoryId) => void;
   onSelectProduct: (product: ProductItem) => void;
@@ -28,6 +29,7 @@ interface CatalogSectionProps {
 
 export function CatalogSection({
   products,
+  categories,
   selectedCategory,
   onSelectCategory,
   onSelectProduct,
@@ -168,7 +170,7 @@ export function CatalogSection({
           aria-label="Categorías del catálogo"
           className="flex items-center gap-2 overflow-x-auto pb-4 mb-6 border-b border-[#DFCFF0] scrollbar-thin"
         >
-          {CATEGORIES.map((cat) => {
+          {categories.map((cat) => {
             const active = selectedCategory === cat.id;
             return (
               <button

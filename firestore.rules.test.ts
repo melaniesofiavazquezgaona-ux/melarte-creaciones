@@ -102,4 +102,26 @@ export const DIRTY_DOZEN_CASES: RuleTestCase[] = [
     path: '/private_notes/1',
     expected: 'PERMISSION_DENIED',
   },
+  {
+    name: '13. Anonymous user cannot create custom category section',
+    actor: 'anonymous',
+    operation: 'create',
+    path: '/categories/navidad',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '14. Admin cannot create reserved category id "todas"',
+    actor: 'verified_admin',
+    operation: 'create',
+    path: '/categories/todas',
+    payload: { id: 'todas', label: 'Todas' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '15. Public shopper cannot list inactive categories without active == true filter',
+    actor: 'anonymous',
+    operation: 'list',
+    path: '/categories',
+    expected: 'PERMISSION_DENIED',
+  },
 ];

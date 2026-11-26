@@ -67,7 +67,7 @@ export function Hero({ onExploreCatalog, onExploreWholesale }: HeroProps) {
           </div>
 
           <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-[#5D2A8E] mb-4">
-            Catálogo 2026 · Paraguay · {SOCIAL_HANDLE}
+            Catálogo - Paraguay - melarte.py
           </p>
 
           <h1
@@ -79,7 +79,7 @@ export function Hero({ onExploreCatalog, onExploreWholesale }: HeroProps) {
 
           <p className="text-base sm:text-lg text-[#4B3D5C] leading-relaxed max-w-2xl mb-9">
             Transformamos tus ideas y recuerdos en piezas únicas hechas con
-            dedicación: accesorios tejidos, eternizaciones en resina, regalos
+            dedicación: accesorios, eternizaciones en resina, regalos
             personalizados y souvenirs para tus momentos especiales.
           </p>
 

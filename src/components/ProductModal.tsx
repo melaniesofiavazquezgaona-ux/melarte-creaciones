@@ -8,6 +8,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  FileText,
 } from 'lucide-react';
 import {
   GARMENT_COLORS,
@@ -21,6 +22,7 @@ import {
 export interface CustomOrderPayload {
   product: ProductItem;
   variantLabel?: string;
+  selectedSize?: string;
   unitPrice: number;
   quantity: number;
   selectedColor: string;
@@ -39,16 +41,27 @@ export function ProductModal({
   onAddToOrder,
 }: ProductModalProps) {
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
+  const [selectedSize, setSelectedSize] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [selectedColor, setSelectedColor] = useState('');
   const [customNote, setCustomNote] = useState('');
   const [activeImgIdx, setActiveImgIdx] = useState(0);
+  const [wantsInvoice, setWantsInvoice] = useState(false);
+  const [invoiceName, setInvoiceName] = useState('');
+  const [invoiceRuc, setInvoiceRuc] = useState('');
 
   useEffect(() => {
     if (!product) return;
     setSelectedVariantIdx(0);
+    setSelectedSize(product.sizeGroups?.[0]?.sizes[0]?.label ?? '');
     setQuantity(product.minQty ?? 1);
-    setActiveImgIdx(0);
+    const initialGallery = getProductImages(product);
+    const firstVarImg = product.variants?.[0]?.image;
+    const initialIdx = firstVarImg ? initialGallery.indexOf(firstVarImg) : -1;
+    setActiveImgIdx(initialIdx >= 0 ? initialIdx : 0);
+    setWantsInvoice(false);
+    setInvoiceName('');
+    setInvoiceRuc('');
     setSelectedColor(
       product.colorPalette === 'hilo'
         ? 'Lila / Violeta'
@@ -75,7 +88,22 @@ export function ProductModal({
   const currentImg = gallery[safeImgIdx] ?? product.image;
 
   const activeVariant = product.variants?.[selectedVariantIdx];
-  const unitPrice = activeVariant ? activeVariant.price : product.price;
+  const handleSelectVariant = (idx: number) => {
+    setSelectedVariantIdx(idx);
+    const varImg = product.variants?.[idx]?.image;
+    if (varImg) {
+      const foundIdx = gallery.indexOf(varImg);
+      if (foundIdx >= 0) {
+        setActiveImgIdx(foundIdx);
+      }
+    }
+  };
+  const activeSizeOption = product.sizeGroups
+    ?.flatMap((grp) => grp.sizes)
+    .find((s) => s.label === selectedSize);
+  const sizeDelta = activeSizeOption?.priceDelta ?? 0;
+  const baseVariantPrice = activeVariant ? activeVariant.price : product.price;
+  const unitPrice = Math.max(0, baseVariantPrice + sizeDelta);
   const minQty = product.minQty ?? 1;
   const total = unitPrice * quantity;
 
@@ -90,6 +118,7 @@ export function ProductModal({
     onAddToOrder({
       product,
       variantLabel: activeVariant?.label,
+      selectedSize: selectedSize || undefined,
       unitPrice,
       quantity,
       selectedColor: selectedColor.trim(),
@@ -103,9 +132,15 @@ export function ProductModal({
       'Hola MelArte Creaciones! Quiero pedir este producto personalizado:',
       `• Producto: ${product.name}`,
       activeVariant ? `• Opción: ${activeVariant.label}` : null,
+      selectedSize ? `• Talle: ${selectedSize}` : null,
       `• Cantidad: ${quantity}`,
       selectedColor ? `• Color: ${selectedColor}` : null,
       customNote ? `• Personalización / Detalles: ${customNote}` : null,
+      wantsInvoice
+        ? `• Factura legal: Sí${
+            invoiceName.trim() ? ` — Razón Social: ${invoiceName.trim()}` : ''
+          }${invoiceRuc.trim() ? ` — RUC/C.I.: ${invoiceRuc.trim()}` : ''}`
+        : null,
       product.isConsultPrice
         ? '• Precio: A consultar'
         : `• Total estimado: ${formatGs(total)}`,
@@ -211,6 +246,11 @@ export function ProductModal({
             </div>
 
             <div className="mt-4 space-y-1.5 text-xs text-[#5A5260]">
+              {activeVariant?.image && (
+                <p className="font-semibold text-[#2F104B]">
+                  Referencia visual: {activeVariant.label}
+                </p>
+              )}
               {product.isWholesale && (
                 <p className="font-medium text-[#4B1D74]">
                   Pedido al por mayor: mínimo {minQty} unidades. Incluye tarjeta
@@ -257,30 +297,93 @@ export function ProductModal({
               {product.variants && product.variants.length > 0 && (
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-[#141118] mb-2">
-                    Elegir opción / tamaño
+                    {product.sizeGroups && product.sizeGroups.length > 0
+                      ? 'Tamaño y ubicación del diseño'
+                      : 'Elegir opción / tamaño'}
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 gap-2">
                     {product.variants.map((v, idx) => {
                       const active = idx === selectedVariantIdx;
+                      const variantEffectivePrice = Math.max(0, v.price + sizeDelta);
                       return (
                         <button
                           key={v.label}
                           type="button"
-                          onClick={() => setSelectedVariantIdx(idx)}
-                          className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-left text-xs sm:text-sm transition-colors cursor-pointer ${
+                          onClick={() => handleSelectVariant(idx)}
+                          aria-pressed={active}
+                          className={`flex items-center justify-between gap-3 px-3 py-2 rounded-xl border text-left text-xs sm:text-sm transition-all cursor-pointer ${
                             active
-                              ? 'border-[#4B1D74] bg-[#F6F0FA] text-[#2F104B] font-semibold'
-                              : 'border-[#E6DDD3] bg-white text-[#141118] hover:border-[#9C72C9]'
+                              ? 'border-[#2F104B] bg-[#2F104B] text-white font-semibold shadow-xs'
+                              : 'border-[#DFCFF0] bg-white text-[#1E0A33] hover:border-[#4B1D74] hover:bg-[#F5EEFC]'
                           }`}
                         >
-                          <span className="truncate pr-2">{v.label}</span>
-                          <span className="tabular-nums shrink-0 font-semibold">
-                            {formatGs(v.price)}
+                          <span className="flex items-center gap-3 min-w-0">
+                            {v.image && (
+                              <img
+                                src={v.image}
+                                alt={`Referencia ${v.label}`}
+                                className={`w-11 h-11 rounded-lg object-cover shrink-0 bg-white border ${
+                                  active ? 'border-white/40' : 'border-[#DFCFF0]'
+                                }`}
+                                referrerPolicy="no-referrer"
+                              />
+                            )}
+                            <span className="leading-snug">{v.label}</span>
+                          </span>
+                          <span
+                            className={`tabular-nums shrink-0 font-semibold ${
+                              active ? 'text-[#E6D6F5]' : 'text-[#2F104B]'
+                            }`}
+                          >
+                            {formatGs(variantEffectivePrice)}
                           </span>
                         </button>
                       );
                     })}
                   </div>
+                </div>
+              )}
+
+              {/* Grouped Size Selector (Adulto + Niño/Bebé) */}
+              {product.sizeGroups && product.sizeGroups.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[#141118]">
+                      Elegir talle
+                    </span>
+                    {selectedSize && (
+                      <span className="text-xs font-semibold text-[#2F104B]">
+                        {selectedSize}
+                      </span>
+                    )}
+                  </div>
+                  {product.sizeGroups.map((grp) => (
+                    <div key={grp.group} className="space-y-1.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5A5260]">
+                        {grp.group}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {grp.sizes.map((size) => {
+                          const isSelected = selectedSize === size.label;
+                          return (
+                            <button
+                              key={size.label}
+                              type="button"
+                              onClick={() => setSelectedSize(size.label)}
+                              aria-pressed={isSelected}
+                              className={`px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                                isSelected
+                                  ? 'border-[#2F104B] bg-[#2F104B] text-white shadow-xs'
+                                  : 'border-[#DFCFF0] bg-white text-[#1E0A33] hover:border-[#4B1D74] hover:bg-[#F5EEFC]'
+                              }`}
+                            >
+                              {size.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
 
@@ -409,12 +512,62 @@ export function ProductModal({
               </div>
             </div>
 
+            {/* Optional Legal Invoice Toggle */}
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setWantsInvoice((v) => !v)}
+                aria-pressed={wantsInvoice}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                  wantsInvoice
+                    ? 'border-[#2F104B] bg-[#2F104B] text-white'
+                    : 'border-[#DFCFF0] bg-white text-[#2F104B] hover:border-[#4B1D74] hover:bg-[#F5EEFC]'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <FileText
+                    className={`w-4 h-4 ${wantsInvoice ? 'text-[#E6D6F5]' : 'text-[#4B1D74]'}`}
+                    aria-hidden="true"
+                  />
+                  <span>¿Necesitas factura legal? (opcional)</span>
+                </span>
+                <span
+                  className={`text-[11px] font-semibold ${
+                    wantsInvoice ? 'text-[#E6D6F5]' : 'text-[#4B1D74]'
+                  }`}
+                >
+                  {wantsInvoice ? 'Agregado' : 'Agregar'}
+                </span>
+              </button>
+
+              {wantsInvoice && (
+                <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-xl bg-[#F6F0FA]/70 border border-[#DFCFF0]">
+                  <input
+                    type="text"
+                    value={invoiceName}
+                    onChange={(e) => setInvoiceName(e.target.value)}
+                    placeholder="Razón Social o Nombre"
+                    aria-label="Razón Social o Nombre para factura"
+                    className="px-3 py-2 rounded-lg border border-[#D4BFEA] bg-white text-xs text-[#141118] placeholder:text-[#8E8494] focus:outline-none focus:border-[#4B1D74]"
+                  />
+                  <input
+                    type="text"
+                    value={invoiceRuc}
+                    onChange={(e) => setInvoiceRuc(e.target.value)}
+                    placeholder="RUC o C.I."
+                    aria-label="RUC o C.I. para factura"
+                    className="px-3 py-2 rounded-lg border border-[#D4BFEA] bg-white text-xs text-[#141118] placeholder:text-[#8E8494] focus:outline-none focus:border-[#4B1D74]"
+                  />
+                </div>
+              )}
+            </div>
+
             {/* Primary Actions */}
-            <div className="pt-2 space-y-2.5">
+            <div className="pt-1 space-y-2.5">
               <button
                 type="button"
                 onClick={handleAdd}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] rounded-xl bg-[#4B1D74] text-white text-sm font-semibold hover:bg-[#2F104B] transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] rounded-xl bg-[#2F104B] text-white text-sm font-semibold hover:bg-[#1E0A33] transition-colors cursor-pointer"
               >
                 <ShoppingBag className="w-4 h-4" aria-hidden="true" />
                 <span>

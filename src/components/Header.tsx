@@ -99,7 +99,7 @@ export function Header({ cartCount, onOpenCart, onSelectCategory }: HeaderProps)
           <button
             type="button"
             onClick={onOpenCart}
-            className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg bg-[#4B1D74] text-[#FDFBF9] text-sm font-medium hover:bg-[#2F104B] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4B1D74]"
+            className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg bg-[#2F104B] text-[#FDFBF9] text-sm font-medium hover:bg-[#1E0A33] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2F104B]"
           >
             <ShoppingBag className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Mi Pedido</span>

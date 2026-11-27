@@ -134,6 +134,7 @@ export default function App() {
     const key = [
       payload.product.id,
       payload.variantLabel ?? '',
+      payload.selectedSize ?? '',
       payload.selectedColor,
       payload.customNote,
     ].join('::');
@@ -154,6 +155,7 @@ export default function App() {
           key,
           product: payload.product,
           variantLabel: payload.variantLabel,
+          selectedSize: payload.selectedSize,
           unitPrice: payload.unitPrice,
           quantity: payload.quantity,
           selectedColor: payload.selectedColor,
@@ -167,10 +169,13 @@ export default function App() {
 
   const handleQuickAdd = (product: ProductItem) => {
     const firstVariant = product.variants?.[0];
+    const firstSize = product.sizeGroups?.[0]?.sizes[0];
+    const basePrice = firstVariant ? firstVariant.price : product.price;
     addOrderEntry({
       product,
       variantLabel: firstVariant?.label,
-      unitPrice: firstVariant ? firstVariant.price : product.price,
+      selectedSize: firstSize?.label,
+      unitPrice: Math.max(0, basePrice + (firstSize?.priceDelta ?? 0)),
       quantity: product.minQty ?? 1,
       selectedColor:
         product.colorPalette === 'hilo'
@@ -248,13 +253,19 @@ export default function App() {
           onSelectCategory={setSelectedCategory}
           onSelectProduct={(product) => setActiveProduct(product)}
           onQuickAdd={handleQuickAdd}
+          onGoToWholesale={() => {
+            const el =
+              document.getElementById('catalogo-mayorista') ??
+              document.getElementById('mayoristas');
+            if (el) el.scrollIntoView({ behavior: 'smooth' });
+          }}
         />
 
         <WholesaleSection
-          onFilterWholesale={() => {
-            setSelectedCategory('pulseras');
-            scrollToCatalog('pulseras');
-          }}
+          products={mergedProducts}
+          categories={mergedCategories}
+          onSelectProduct={(product) => setActiveProduct(product)}
+          onQuickAdd={handleQuickAdd}
         />
       </main>
 

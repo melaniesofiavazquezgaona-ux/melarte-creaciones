@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Search,
-  SlidersHorizontal,
+  ArrowRight,
   MessageCircle,
   Plus,
   Sparkles,
@@ -10,6 +10,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import {
+  CATEGORIES,
   CategoryId,
   CategoryOption,
   ProductItem,
@@ -25,6 +26,7 @@ interface CatalogSectionProps {
   onSelectCategory: (cat: CategoryId) => void;
   onSelectProduct: (product: ProductItem) => void;
   onQuickAdd: (product: ProductItem) => void;
+  onGoToWholesale?: () => void;
 }
 
 export function CatalogSection({
@@ -34,23 +36,47 @@ export function CatalogSection({
   onSelectCategory,
   onSelectProduct,
   onQuickAdd,
+  onGoToWholesale,
 }: CatalogSectionProps) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [orderMode, setOrderMode] = useState<'all' | 'retail' | 'wholesale'>('all');
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [cardImageIdx, setCardImageIdx] = useState<Record<string, number>>({});
   const [addedId, setAddedId] = useState<string | null>(null);
 
+  const retailProducts = useMemo(
+    () => products.filter((p) => !p.isWholesale),
+    [products]
+  );
+
+  const baseCategoryIds = useMemo(
+    () => new Set(CATEGORIES.map((c) => c.id)),
+    []
+  );
+
+  const retailCategories = useMemo(
+    () =>
+      categories.filter(
+        (c) =>
+          c.id === 'todas' ||
+          !baseCategoryIds.has(c.id) ||
+          retailProducts.some((p) => p.category === c.id)
+      ),
+    [categories, retailProducts, baseCategoryIds]
+  );
+
+  useEffect(() => {
+    if (
+      selectedCategory !== 'todas' &&
+      !retailCategories.some((c) => c.id === selectedCategory)
+    ) {
+      onSelectCategory('todas');
+    }
+  }, [retailCategories, selectedCategory, onSelectCategory]);
+
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return products.filter((p) => {
+    return retailProducts.filter((p) => {
       if (selectedCategory !== 'todas' && p.category !== selectedCategory) {
-        return false;
-      }
-      if (orderMode === 'wholesale' && !p.isWholesale) {
-        return false;
-      }
-      if (orderMode === 'retail' && p.isWholesale) {
         return false;
       }
       if (q) {
@@ -59,7 +85,7 @@ export function CatalogSection({
       }
       return true;
     });
-  }, [products, selectedCategory, orderMode, searchQuery]);
+  }, [retailProducts, selectedCategory, searchQuery]);
 
   const handleQuickAddClick = (product: ProductItem) => {
     onQuickAdd(product);
@@ -76,7 +102,7 @@ export function CatalogSection({
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#DFCFF0]">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#7242A6] mb-2">
-              Colección Completa 2026
+              Pedidos al por Menor · Por Unidad
             </p>
             <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-[#1E0A33] text-balance">
               Explora nuestras creaciones personalizadas
@@ -84,12 +110,12 @@ export function CatalogSection({
           </div>
 
           <p className="text-sm text-[#4B3D5C] max-w-md">
-            Selecciona cualquier producto para elegir colores, talles, dijes o
-            agregar tu dedicatoria antes de enviarlo por WhatsApp.
+            Selecciona cualquier producto por unidad para elegir colores, talles,
+            dijes o agregar tu dedicatoria antes de enviarlo por WhatsApp.
           </p>
         </div>
 
-        {/* Search & Mode Toolbar */}
+        {/* Search & Wholesale Jump Toolbar */}
         <div className="pt-6 pb-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="relative flex-1 max-w-md">
             <Search
@@ -100,8 +126,8 @@ export function CatalogSection({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar pulseras, resina, llaveros, tazas, polaroid..."
-              aria-label="Buscar en el catálogo"
+              placeholder="Buscar pulseras, resina, remeras, hoodies, tazas..."
+              aria-label="Buscar en el catálogo por unidad"
               className="w-full pl-10 pr-10 py-2.5 min-h-[44px] rounded-xl border border-[#D4BFEA] bg-white text-sm text-[#141118] placeholder:text-[#7D708B] focus:outline-none focus:border-[#4B1D74] focus:ring-2 focus:ring-[#E6D6F5]"
             />
             {searchQuery && (
@@ -116,61 +142,25 @@ export function CatalogSection({
             )}
           </div>
 
-          {/* Segmented Filter Control: Retail vs Wholesale */}
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4B3D5C]">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#7242A6]" aria-hidden="true" />
-              Modalidad:
-            </span>
-            <div
-              role="group"
-              aria-label="Filtrar por modalidad de compra"
-              className="inline-flex items-center p-1 rounded-xl bg-[#EFE6FA] border border-[#DEC9F2]"
+          {onGoToWholesale && (
+            <button
+              type="button"
+              onClick={onGoToWholesale}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#240B3B] text-[#FDFBF9] text-xs sm:text-sm font-semibold hover:bg-[#3A175C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <button
-                type="button"
-                onClick={() => setOrderMode('all')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  orderMode === 'all'
-                    ? 'bg-white text-[#2F104B] shadow-xs'
-                    : 'text-[#5A4B6C] hover:text-[#2F104B]'
-                }`}
-              >
-                Todos
-              </button>
-              <button
-                type="button"
-                onClick={() => setOrderMode('retail')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  orderMode === 'retail'
-                    ? 'bg-white text-[#2F104B] shadow-xs'
-                    : 'text-[#5A4B6C] hover:text-[#2F104B]'
-                }`}
-              >
-                Por unidad
-              </button>
-              <button
-                type="button"
-                onClick={() => setOrderMode('wholesale')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  orderMode === 'wholesale'
-                    ? 'bg-[#4B1D74] text-white shadow-xs'
-                    : 'text-[#5A4B6C] hover:text-[#2F104B]'
-                }`}
-              >
-                Al por mayor (12+ u.)
-              </button>
-            </div>
-          </div>
+              <span>Ver apartado Pedidos al por Mayor (12+ u.)</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         {/* Category Filter Tabs */}
         <div
           role="tablist"
-          aria-label="Categorías del catálogo"
+          aria-label="Categorías del catálogo por unidad"
           className="flex items-center gap-2 overflow-x-auto pb-4 mb-6 border-b border-[#DFCFF0] scrollbar-thin"
         >
-          {categories.map((cat) => {
+          {retailCategories.map((cat) => {
             const active = selectedCategory === cat.id;
             return (
               <button
@@ -179,10 +169,10 @@ export function CatalogSection({
                 aria-selected={active}
                 type="button"
                 onClick={() => onSelectCategory(cat.id)}
-                className={`px-4 py-2 min-h-[40px] rounded-xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4B1D74] ${
+                className={`px-4 py-2 min-h-[40px] rounded-xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2F104B] ${
                   active
-                    ? 'bg-[#4B1D74] text-[#FDFBF9]'
-                    : 'bg-[#EFE6FA] text-[#4B3D5C] hover:bg-[#E2CCF6] hover:text-[#2F104B]'
+                    ? 'bg-[#2F104B] text-[#FDFBF9] shadow-xs'
+                    : 'bg-[#EADCF8] text-[#2F104B] hover:bg-[#DEC9F2] hover:text-[#1E0A33]'
                 }`}
               >
                 {cat.label}
@@ -195,14 +185,13 @@ export function CatalogSection({
         <div className="flex items-center justify-between mb-6 text-xs sm:text-sm text-[#5A5260]">
           <p className="tabular-nums">
             Mostrando <strong className="text-[#141118]">{filteredProducts.length}</strong>{' '}
-            {filteredProducts.length === 1 ? 'producto' : 'productos'}
+            {filteredProducts.length === 1 ? 'producto' : 'productos'} por unidad
           </p>
-          {(selectedCategory !== 'todas' || orderMode !== 'all' || searchQuery) && (
+          {(selectedCategory !== 'todas' || searchQuery) && (
             <button
               type="button"
               onClick={() => {
                 onSelectCategory('todas');
-                setOrderMode('all');
                 setSearchQuery('');
               }}
               className="text-[#4B1D74] font-medium hover:underline cursor-pointer"
@@ -227,7 +216,6 @@ export function CatalogSection({
                 type="button"
                 onClick={() => {
                   onSelectCategory('todas');
-                  setOrderMode('all');
                   setSearchQuery('');
                 }}
                 className="px-5 py-2.5 rounded-xl bg-[#141118] text-white text-sm font-medium hover:bg-[#4B1D74] transition-colors cursor-pointer"
@@ -404,7 +392,7 @@ export function CatalogSection({
                       <button
                         type="button"
                         onClick={() => onSelectProduct(product)}
-                        className="flex-1 inline-flex items-center justify-center px-3.5 py-2.5 min-h-[42px] rounded-xl bg-[#EFE6FA] text-[#4B1D74] text-xs sm:text-sm font-semibold hover:bg-[#E2CCF6] transition-colors whitespace-nowrap cursor-pointer"
+                        className="flex-1 inline-flex items-center justify-center px-3.5 py-2.5 min-h-[42px] rounded-xl bg-[#4B1D74] text-white text-xs sm:text-sm font-semibold hover:bg-[#2F104B] transition-colors whitespace-nowrap cursor-pointer"
                       >
                         Personalizar
                       </button>
@@ -415,8 +403,8 @@ export function CatalogSection({
                         aria-label={`Agregar ${product.name} al pedido`}
                         className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           isAdded
-                            ? 'bg-[#1E0A33] text-white'
-                            : 'bg-[#4B1D74] text-white hover:bg-[#2F104B]'
+                            ? 'bg-[#141118] text-white'
+                            : 'bg-[#240B3B] text-white hover:bg-[#160626]'
                         }`}
                       >
                         <Plus className="w-4 h-4" aria-hidden="true" />
@@ -429,7 +417,7 @@ export function CatalogSection({
                         rel="noopener noreferrer"
                         aria-label={`Consultar ${product.name} por WhatsApp`}
                         title="Pedir directo por WhatsApp"
-                        className="inline-flex items-center justify-center w-[42px] h-[42px] rounded-xl border border-[#D4BFEA] text-[#4B1D74] hover:border-[#4B1D74] hover:bg-[#EFE6FA] transition-colors shrink-0"
+                        className="inline-flex items-center justify-center w-[42px] h-[42px] rounded-xl border border-[#C9A7EB] text-[#2F104B] hover:border-[#2F104B] hover:bg-[#2F104B] hover:text-white transition-colors shrink-0"
                       >
                         <MessageCircle className="w-4 h-4" aria-hidden="true" />
                       </a>

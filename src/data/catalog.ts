@@ -1,3 +1,7 @@
+import remeraSoloPechoImg from '../assets/images/remera_solo_pecho_1795739794356.jpg';
+import remeraFrenteEspaldaImg from '../assets/images/remera_frente_espalda_1795739794323.jpg';
+import hoodieSoloPechoImg from '../assets/images/hoodie_solo_pecho_1795739795051.jpg';
+
 export type BaseCategoryId =
   | 'todas'
   | 'pulseras'
@@ -25,6 +29,17 @@ export interface ColorOption {
 export interface ProductVariant {
   label: string;
   price: number;
+  image?: string;
+}
+
+export interface SizeOption {
+  label: string;
+  priceDelta: number;
+}
+
+export interface SizeGroup {
+  group: string;
+  sizes: SizeOption[];
 }
 
 export interface ProductItem {
@@ -38,6 +53,7 @@ export interface ProductItem {
   isWholesale?: boolean;
   isConsultPrice?: boolean;
   sizeInfo?: string;
+  sizeGroups?: SizeGroup[];
   description: string;
   image: string;
   images?: string[];
@@ -1475,51 +1491,109 @@ export const PRODUCTS: ProductItem[] = [
   // SUBLIMACIÓN
   {
     id: 'remera-personalizada',
-    name: 'Remera Personalizada (Talle P al XG)',
+    name: 'Remera Personalizada (Adulto y Niño)',
     category: 'sublimacion',
     subcategory: 'Indumentaria',
-    price: 85000,
-    priceNote: 'Desde 85.000 Gs.',
-    sizeInfo: 'Talles P al XG',
-    description: 'Remera de algodón peinado o sublimable en amplia variedad de colores, personalizada a tu gusto.',
+    price: 50000,
+    priceNote: 'Desde 50.000 Gs.',
+    sizeInfo: 'P al XXXG · Body y 2 al 14',
+    sizeGroups: [
+      {
+        group: 'Adulto',
+        sizes: [
+          { label: 'P', priceDelta: 0 },
+          { label: 'M', priceDelta: 5000 },
+          { label: 'G', priceDelta: 10000 },
+          { label: 'XG', priceDelta: 15000 },
+          { label: 'XXG', priceDelta: 20000 },
+          { label: 'XXXG', priceDelta: 30000 },
+        ],
+      },
+      {
+        group: 'Niño / Bebé',
+        sizes: [
+          { label: 'Body', priceDelta: -20000 },
+          { label: 'Talle 2', priceDelta: -16000 },
+          { label: 'Talle 4', priceDelta: -14000 },
+          { label: 'Talle 6', priceDelta: -12000 },
+          { label: 'Talle 8', priceDelta: -10000 },
+          { label: 'Talle 10', priceDelta: -8000 },
+          { label: 'Talle 12', priceDelta: -6000 },
+          { label: 'Talle 14', priceDelta: -4000 },
+        ],
+      },
+    ],
+    description: 'Remera de algodón peinado o sublimable en amplia variedad de colores para adulto, niño o body de bebé. El precio varía según el talle y el tamaño del diseño.',
     image: '/assets/catalog/p40_1_3730.jpg',
     images: [
+      remeraSoloPechoImg,
       '/assets/catalog/p40_2_3733.jpg',
       '/assets/catalog/p40_3_3736.jpg',
       '/assets/catalog/p40_4_3739.jpg',
+      remeraFrenteEspaldaImg,
     ],
     variants: [
-      { label: 'Diseño mediano', price: 85000 },
-      { label: 'Un solo lado (grande)', price: 100000 },
-      { label: 'Diseño "Only You"', price: 100000 },
-      { label: 'Frente y espalda', price: 120000 },
+      { label: 'Solo en el pecho (chico)', price: 70000, image: remeraSoloPechoImg },
+      { label: 'Diseño mediano', price: 85000, image: '/assets/catalog/p40_2_3733.jpg' },
+      { label: 'Solo un lado (grande)', price: 100000, image: '/assets/catalog/p40_1_3730.jpg' },
+      { label: 'Diseño "Only You"', price: 100000, image: '/assets/catalog/p40_4_3739.jpg' },
+      { label: 'Frente chico y espalda grande', price: 120000, image: '/assets/catalog/p40_3_3736.jpg' },
+      { label: 'Frente y espalda completo', price: 135000, image: remeraFrenteEspaldaImg },
     ],
     colorPalette: 'prenda',
-    customPlaceholder: 'Ej: Talle M, color negro o blanco, diseño deseado',
+    customPlaceholder: 'Ej: Diseño o frase deseada, ubicación (pecho/frente/espalda)',
   },
   {
     id: 'hoodie-personalizado',
     name: 'Hoodie Personalizado Algodón Frizado',
     category: 'sublimacion',
     subcategory: 'Indumentaria',
-    price: 150000,
-    priceNote: 'Desde 150.000 Gs.',
-    sizeInfo: 'Talles P al XG',
-    description: 'Canguro en algodón frizado suave y abrigado, personalizado en frente y/o espalda.',
+    price: 110000,
+    priceNote: 'Desde 110.000 Gs.',
+    sizeInfo: 'P al XXXG · Body y 2 al 14',
+    sizeGroups: [
+      {
+        group: 'Adulto',
+        sizes: [
+          { label: 'P', priceDelta: 0 },
+          { label: 'M', priceDelta: 5000 },
+          { label: 'G', priceDelta: 10000 },
+          { label: 'XG', priceDelta: 20000 },
+          { label: 'XXG', priceDelta: 30000 },
+          { label: 'XXXG', priceDelta: 40000 },
+        ],
+      },
+      {
+        group: 'Niño / Bebé',
+        sizes: [
+          { label: 'Body', priceDelta: -35000 },
+          { label: 'Talle 2', priceDelta: -30000 },
+          { label: 'Talle 4', priceDelta: -27000 },
+          { label: 'Talle 6', priceDelta: -24000 },
+          { label: 'Talle 8', priceDelta: -20000 },
+          { label: 'Talle 10', priceDelta: -16000 },
+          { label: 'Talle 12', priceDelta: -12000 },
+          { label: 'Talle 14', priceDelta: -8000 },
+        ],
+      },
+    ],
+    description: 'Canguro en algodón frizado suave y abrigado para adulto, niño o bebé. El costo varía según el talle y el tamaño del diseño.',
     image: '/assets/catalog/p41_2_3773.jpg',
     images: [
-      '/assets/catalog/p41_3_3776.jpg',
+      hoodieSoloPechoImg,
       '/assets/catalog/p41_4_3779.jpg',
+      '/assets/catalog/p41_3_3776.jpg',
       '/assets/catalog/p41_5_3782.jpg',
     ],
     variants: [
-      { label: 'Diseño pequeño', price: 150000 },
-      { label: 'Diseño mediano', price: 170000 },
-      { label: 'Un solo lado (grande)', price: 185000 },
-      { label: 'Frente y espalda', price: 220000 },
+      { label: 'Solo en el pecho (chico)', price: 145000, image: hoodieSoloPechoImg },
+      { label: 'Diseño mediano', price: 165000, image: '/assets/catalog/p41_4_3779.jpg' },
+      { label: 'Solo un lado (grande)', price: 185000, image: '/assets/catalog/p41_2_3773.jpg' },
+      { label: 'Frente chico y espalda grande', price: 210000, image: '/assets/catalog/p41_3_3776.jpg' },
+      { label: 'Frente y espalda completo', price: 225000, image: '/assets/catalog/p41_5_3782.jpg' },
     ],
     colorPalette: 'prenda',
-    customPlaceholder: 'Ej: Talle G, color lila pastel o negro, diseño',
+    customPlaceholder: 'Ej: Diseño deseado, ubicación (pecho/frente/espalda)',
   },
   {
     id: 'keppi-red-mayor',

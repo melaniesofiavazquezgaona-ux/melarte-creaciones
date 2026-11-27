@@ -87,7 +87,7 @@ export function Hero({ onExploreCatalog, onExploreWholesale }: HeroProps) {
             <button
               type="button"
               onClick={onExploreCatalog}
-              className="inline-flex items-center justify-center gap-2.5 px-7 py-4 min-h-[48px] rounded-xl bg-[#4B1D74] text-[#FDFBF9] text-sm font-semibold hover:bg-[#311050] transition-colors whitespace-nowrap shrink-0 shadow-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4B1D74]"
+              className="inline-flex items-center justify-center gap-2.5 px-7 py-4 min-h-[48px] rounded-xl bg-[#2F104B] text-[#FDFBF9] text-sm font-semibold hover:bg-[#1E0A33] transition-colors whitespace-nowrap shrink-0 shadow-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2F104B]"
             >
               <span>Ver Catálogo Completo</span>
               <ArrowDown className="w-4 h-4" aria-hidden="true" />
@@ -106,7 +106,7 @@ export function Hero({ onExploreCatalog, onExploreWholesale }: HeroProps) {
             <button
               type="button"
               onClick={onExploreWholesale}
-              className="inline-flex items-center justify-center px-5 py-4 min-h-[48px] rounded-xl border border-[#C8AEDF] bg-[#F5EFE8]/85 text-[#2F104B] text-sm font-semibold hover:bg-white hover:border-[#4B1D74] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center px-5 py-4 min-h-[48px] rounded-xl bg-[#4B1D74] text-white text-sm font-semibold hover:bg-[#2F104B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Precios al por mayor
             </button>

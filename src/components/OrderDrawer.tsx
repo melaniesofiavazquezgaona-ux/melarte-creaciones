@@ -8,6 +8,7 @@ import {
   Copy,
   Check,
   ShoppingBag,
+  FileText,
 } from 'lucide-react';
 import {
   ProductItem,
@@ -20,6 +21,7 @@ export interface CartEntry {
   key: string;
   product: ProductItem;
   variantLabel?: string;
+  selectedSize?: string;
   unitPrice: number;
   quantity: number;
   selectedColor: string;
@@ -45,6 +47,9 @@ export function OrderDrawer({
 }: OrderDrawerProps) {
   const [customerName, setCustomerName] = useState('');
   const [customerNote, setCustomerNote] = useState('');
+  const [wantsInvoice, setWantsInvoice] = useState(false);
+  const [invoiceName, setInvoiceName] = useState('');
+  const [invoiceRuc, setInvoiceRuc] = useState('');
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -76,6 +81,9 @@ export function OrderDrawer({
           item.variantLabel ? ` (${item.variantLabel})` : ''
         } × ${item.quantity} — ${priceStr}`
       );
+      if (item.selectedSize) {
+        lines.push(`   Talle: ${item.selectedSize}`);
+      }
       if (item.selectedColor) {
         lines.push(`   Color: ${item.selectedColor}`);
       }
@@ -96,6 +104,15 @@ export function OrderDrawer({
     }
     if (customerNote.trim()) {
       lines.push(`*Ciudad / Envío / Nota:* ${customerNote.trim()}`);
+    }
+    if (wantsInvoice) {
+      lines.push('*Factura legal:* Sí, solicito factura');
+      if (invoiceName.trim()) {
+        lines.push(`*Razón Social / Nombre:* ${invoiceName.trim()}`);
+      }
+      if (invoiceRuc.trim()) {
+        lines.push(`*RUC / C.I.:* ${invoiceRuc.trim()}`);
+      }
     }
     return lines.join('\n');
   };
@@ -214,6 +231,11 @@ export function OrderDrawer({
                             Opción: {item.variantLabel}
                           </p>
                         )}
+                        {item.selectedSize && (
+                          <p className="text-xs text-[#4B1D74] font-medium mt-0.5">
+                            Talle: {item.selectedSize}
+                          </p>
+                        )}
                         {item.selectedColor && (
                           <p className="text-xs text-[#5A5260] mt-0.5">
                             Color: {item.selectedColor}
@@ -297,6 +319,72 @@ export function OrderDrawer({
                     className="w-full px-3.5 py-2 rounded-xl border border-[#D7C8B8] bg-white text-sm text-[#141118] placeholder:text-[#8E8494] focus:outline-none focus:border-[#4B1D74]"
                   />
                 </div>
+
+                {/* Optional Legal Invoice Toggle */}
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setWantsInvoice((v) => !v)}
+                    aria-pressed={wantsInvoice}
+                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                      wantsInvoice
+                        ? 'border-[#2F104B] bg-[#2F104B] text-white'
+                        : 'border-[#DFCFF0] bg-white text-[#2F104B] hover:border-[#4B1D74] hover:bg-[#F5EEFC]'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <FileText
+                        className={`w-4 h-4 ${wantsInvoice ? 'text-[#E6D6F5]' : 'text-[#4B1D74]'}`}
+                        aria-hidden="true"
+                      />
+                      <span>¿Agregar factura legal? (opcional)</span>
+                    </span>
+                    <span
+                      className={`text-[11px] font-semibold ${
+                        wantsInvoice ? 'text-[#E6D6F5]' : 'text-[#4B1D74]'
+                      }`}
+                    >
+                      {wantsInvoice ? 'Agregado' : 'Agregar'}
+                    </span>
+                  </button>
+
+                  {wantsInvoice && (
+                    <div className="mt-2.5 p-3.5 rounded-xl bg-[#F6F0FA]/70 border border-[#DFCFF0] space-y-2.5">
+                      <div>
+                        <label
+                          htmlFor="order-invoice-name"
+                          className="block text-[11px] font-semibold text-[#2F104B] mb-1"
+                        >
+                          Nombre o Razón Social
+                        </label>
+                        <input
+                          id="order-invoice-name"
+                          type="text"
+                          value={invoiceName}
+                          onChange={(e) => setInvoiceName(e.target.value)}
+                          placeholder="Ej: Sofía González / Empresa S.A."
+                          className="w-full px-3 py-2 rounded-lg border border-[#D4BFEA] bg-white text-xs text-[#141118] placeholder:text-[#8E8494] focus:outline-none focus:border-[#4B1D74]"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="order-invoice-ruc"
+                          className="block text-[11px] font-semibold text-[#2F104B] mb-1"
+                        >
+                          RUC o C.I.
+                        </label>
+                        <input
+                          id="order-invoice-ruc"
+                          type="text"
+                          value={invoiceRuc}
+                          onChange={(e) => setInvoiceRuc(e.target.value)}
+                          placeholder="Ej: 4567890-1"
+                          className="w-full px-3 py-2 rounded-lg border border-[#D4BFEA] bg-white text-xs text-[#141118] placeholder:text-[#8E8494] focus:outline-none focus:border-[#4B1D74]"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             </>
           )}
@@ -318,7 +406,7 @@ export function OrderDrawer({
               href={whatsappOrderUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] rounded-xl bg-[#4B1D74] text-white text-sm font-semibold hover:bg-[#2F104B] transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] rounded-xl bg-[#2F104B] text-white text-sm font-semibold hover:bg-[#1E0A33] transition-colors"
             >
               <MessageCircle className="w-4 h-4" aria-hidden="true" />
               <span>Enviar Pedido por WhatsApp</span>

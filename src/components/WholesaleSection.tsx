@@ -359,7 +359,7 @@ export function WholesaleSection({
                     key={cat.id}
                     type="button"
                     onClick={() => setSelectedCategory(cat.id)}
-                    className={`group relative w-full max-w-[215px] aspect-square rounded-full mx-auto border-2 p-5 text-center flex flex-col items-center justify-center shadow-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-2xl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#DFC4FA] after:content-[''] after:absolute after:inset-2 after:rounded-full after:border after:border-dashed after:border-current/25 after:pointer-events-none ${tone.cardClass}`}
+                    className={`group w-full max-w-[215px] aspect-square rounded-full mx-auto p-5 text-center flex flex-col items-center justify-center transition-all duration-200 hover:-translate-y-1.5 hover:scale-[1.02] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#DFC4FA] ${tone.cardClass}`}
                   >
                     <span
                       className={`w-11 h-11 rounded-full border flex items-center justify-center shrink-0 mb-2 transition-transform duration-200 group-hover:scale-110 ${tone.iconWrapClass}`}

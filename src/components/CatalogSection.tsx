@@ -232,7 +232,7 @@ export function CatalogSection({
                   key={cat.id}
                   type="button"
                   onClick={() => onSelectCategory(cat.id)}
-                  className={`group relative w-full max-w-[238px] aspect-square rounded-full mx-auto border-2 p-5 sm:p-6 text-center flex flex-col items-center justify-center shadow-sm transition-all duration-200 hover:-translate-y-1.5 hover:shadow-xl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2F104B] after:content-[''] after:absolute after:inset-2.5 after:rounded-full after:border after:border-dashed after:border-current/25 after:pointer-events-none ${tone.cardClass}`}
+                  className={`group w-full max-w-[238px] aspect-square rounded-full mx-auto p-5 sm:p-6 text-center flex flex-col items-center justify-center transition-all duration-200 hover:-translate-y-1.5 hover:scale-[1.02] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2F104B] ${tone.cardClass}`}
                 >
                   <span
                     className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center shrink-0 mb-2.5 transition-transform duration-200 group-hover:scale-110 ${tone.iconWrapClass}`}

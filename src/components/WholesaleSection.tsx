@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   MessageCircle,
   ArrowDown,
+  ArrowLeft,
   Search,
   X,
   Plus,
@@ -19,12 +20,18 @@ import {
   formatGs,
   getProductImages,
 } from '../data/catalog';
+import {
+  getCategoryToneStyle,
+  renderCategoryIcon,
+} from './CategoryGlobitoMeta';
+import { CraftBackdropDoodles } from './CraftBackdropDoodles';
 
 interface WholesaleSectionProps {
   products: ProductItem[];
   categories: CategoryOption[];
   onSelectProduct: (product: ProductItem) => void;
   onQuickAdd: (product: ProductItem) => void;
+  onWhatsappSent?: (event?: React.MouseEvent<HTMLElement>) => void;
 }
 
 const WHOLESALE_STEPS = [
@@ -55,9 +62,12 @@ export function WholesaleSection({
   categories,
   onSelectProduct,
   onQuickAdd,
+  onWhatsappSent,
 }: WholesaleSectionProps) {
   const [paletteTab, setPaletteTab] = useState<'hilo' | 'prenda'>('hilo');
-  const [selectedCategory, setSelectedCategory] = useState<CategoryId>('todas');
+  const [selectedCategory, setSelectedCategory] = useState<CategoryId | null>(
+    null
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [cardImageIdx, setCardImageIdx] = useState<Record<string, number>>({});
@@ -75,13 +85,29 @@ export function WholesaleSection({
       (c) =>
         c.id !== 'todas' && wholesaleProducts.some((p) => p.category === c.id)
     );
-    return [{ id: 'todas', label: 'Todo al por Mayor' }, ...present];
+    return [...present, { id: 'todas', label: 'Todo al por Mayor' }];
   }, [categories, wholesaleProducts]);
+
+  const wholesaleCategoryCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    map.set('todas', wholesaleProducts.length);
+    wholesaleProducts.forEach((p) => {
+      map.set(p.category, (map.get(p.category) ?? 0) + 1);
+    });
+    return map;
+  }, [wholesaleProducts]);
+
+  const isWholesaleGlobitos =
+    selectedCategory === null && searchQuery.trim() === '';
 
   const filteredWholesale = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return wholesaleProducts.filter((p) => {
-      if (selectedCategory !== 'todas' && p.category !== selectedCategory) {
+      if (
+        selectedCategory !== null &&
+        selectedCategory !== 'todas' &&
+        p.category !== selectedCategory
+      ) {
         return false;
       }
       if (q) {
@@ -114,16 +140,21 @@ export function WholesaleSection({
   return (
     <section
       id="mayoristas"
-      className="py-16 lg:py-22 bg-gradient-to-b from-[#2B1045] to-[#1E0B33] text-[#FDFBF9] border-y border-[#4B1D74]"
+      className="relative overflow-hidden pb-16 lg:pb-22 bg-gradient-to-b from-[#491E73] via-[#341355] to-[#230B3B] text-[#FDFBF9]"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div
+        aria-hidden="true"
+        className="melarte-checker-strip-dark h-6 w-full border-y border-[#7D4BB0]/60 mb-14 lg:mb-18"
+      />
+      <CraftBackdropDoodles variant="wholesale" />
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           {/* Left: Wholesale Guidelines */}
           <div className="lg:col-span-7">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#DFC4FA] mb-2">
-              Apartado Exclusivo · Eventos, Souvenirs &amp; Emprendimientos
+            <p className="font-script text-xl sm:text-2xl text-[#E9D5FC] mb-1.5">
+              Apartado exclusivo · Eventos y souvenirs
             </p>
-            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-white text-balance mb-4">
+            <h2 className="font-serif text-3xl sm:text-4xl font-bold text-white text-balance mb-4">
               Pedidos al por mayor y guía de personalización
             </h2>
             <p className="text-sm sm:text-base text-[#E2D4F0] max-w-2xl mb-8 leading-relaxed">
@@ -162,6 +193,7 @@ export function WholesaleSection({
                 href={wholesaleWaUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={(e) => onWhatsappSent?.(e)}
                 className="inline-flex items-center gap-2 px-5 py-3 min-h-[44px] rounded-xl bg-[#4B1D74] border border-[#7D4BB0] text-white text-sm font-semibold hover:bg-[#5D2A8E] transition-colors whitespace-nowrap"
               >
                 <MessageCircle className="w-4 h-4 text-[#E6D6F5]" aria-hidden="true" />
@@ -241,10 +273,10 @@ export function WholesaleSection({
         <div id="catalogo-mayorista" className="mt-14 pt-12 border-t border-white/15">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#DFC4FA] mb-1.5">
-                Catálogo Mayorista · Mínimo 12 unidades
+              <p className="font-script text-lg sm:text-xl text-[#E9D5FC] mb-1">
+                Catálogo mayorista · Mínimo 12 unidades
               </p>
-              <h3 className="font-serif text-2xl sm:text-3xl font-semibold text-white text-balance">
+              <h3 className="font-serif text-2xl sm:text-3xl font-bold text-white text-balance">
                 Productos exclusivos al por mayor
               </h3>
             </div>
@@ -281,87 +313,140 @@ export function WholesaleSection({
               )}
             </div>
 
-            <div className="flex items-center gap-4 text-xs sm:text-sm text-[#D6C5E8]">
-              <p className="tabular-nums">
-                Mostrando <strong className="text-white">{filteredWholesale.length}</strong>{' '}
-                {filteredWholesale.length === 1 ? 'producto mayorista' : 'productos mayoristas'}
-              </p>
-              {(selectedCategory !== 'todas' || searchQuery) && (
+            <div className="flex flex-wrap items-center gap-3">
+              {!isWholesaleGlobitos && (
                 <button
                   type="button"
                   onClick={() => {
-                    setSelectedCategory('todas');
+                    setSelectedCategory(null);
                     setSearchQuery('');
                   }}
-                  className="text-[#DFC4FA] font-medium hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-2xl bg-[#EFE5FA] text-[#2F104B] text-xs sm:text-sm font-semibold hover:bg-white transition-colors cursor-pointer"
                 >
-                  Restablecer
+                  <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                  <span>Volver a los apartados mayoristas</span>
                 </button>
+              )}
+
+              {!isWholesaleGlobitos && (
+                <p className="text-xs sm:text-sm text-[#D6C5E8] tabular-nums">
+                  Mostrando{' '}
+                  <strong className="text-white">{filteredWholesale.length}</strong>{' '}
+                  {filteredWholesale.length === 1
+                    ? 'producto mayorista'
+                    : 'productos mayoristas'}
+                </p>
               )}
             </div>
           </div>
 
-          {/* Wholesale Category Tabs */}
-          <div
-            role="tablist"
-            aria-label="Categorías al por mayor"
-            className="flex items-center gap-2 overflow-x-auto pb-4 mb-7 border-b border-white/15 scrollbar-thin"
-          >
-            {wholesaleCategories.map((cat) => {
-              const active = selectedCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  role="tab"
-                  aria-selected={active}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat.id)}
-                  className={`px-4 py-2 min-h-[40px] rounded-xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#DFC4FA] ${
-                    active
-                      ? 'bg-[#EAE0D5] text-[#1E0A33] font-semibold'
-                      : 'bg-white/10 text-[#E2D4F0] hover:bg-white/20 hover:text-white'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              );
-            })}
-          </div>
+          {isWholesaleGlobitos ? (
+            /* Circular Wholesale Category Globitos */
+            <div
+              aria-label="Apartados al por mayor"
+              className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-5 pt-2"
+            >
+              {wholesaleCategories.map((cat, idx) => {
+                const tone = getCategoryToneStyle(
+                  cat.id,
+                  idx,
+                  cat.id === 'todas' ? 'lavanda' : cat.tone
+                );
+                const count = wholesaleCategoryCounts.get(cat.id) ?? 0;
 
-          {/* Wholesale Grid */}
-          {filteredWholesale.length === 0 ? (
-            <div className="py-14 px-6 text-center rounded-2xl border border-white/15 bg-white/5">
-              <p className="font-serif text-2xl font-semibold text-white mb-2">
-                No encontramos artículos mayoristas con esa búsqueda
-              </p>
-              <p className="text-sm text-[#D6C5E8] max-w-md mx-auto mb-6">
-                Consúltanos por WhatsApp y te armamos un presupuesto personalizado
-                desde 12 unidades.
-              </p>
-              <div className="flex flex-wrap justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory('todas');
-                    setSearchQuery('');
-                  }}
-                  className="px-5 py-2.5 rounded-xl bg-[#EAE0D5] text-[#1E0A33] text-sm font-semibold hover:bg-white transition-colors cursor-pointer"
-                >
-                  Ver todo al por mayor
-                </button>
-                <a
-                  href={wholesaleWaUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/30 text-white text-sm font-medium hover:bg-white/10 transition-colors"
-                >
-                  <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                  <span>Cotizar por WhatsApp</span>
-                </a>
-              </div>
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={`group relative w-full max-w-[215px] aspect-square rounded-full mx-auto border-2 p-5 text-center flex flex-col items-center justify-center shadow-md transition-all duration-200 hover:-translate-y-1.5 hover:shadow-2xl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#DFC4FA] after:content-[''] after:absolute after:inset-2 after:rounded-full after:border after:border-dashed after:border-current/25 after:pointer-events-none ${tone.cardClass}`}
+                  >
+                    <span
+                      className={`w-11 h-11 rounded-full border flex items-center justify-center shrink-0 mb-2 transition-transform duration-200 group-hover:scale-110 ${tone.iconWrapClass}`}
+                    >
+                      {renderCategoryIcon(cat.id, cat.icon, 'w-5 h-5')}
+                    </span>
+
+                    <h4
+                      className={`font-serif text-lg sm:text-xl font-bold leading-tight text-balance max-w-[155px] ${tone.titleClass}`}
+                    >
+                      {cat.label}
+                    </h4>
+
+                    <span
+                      className={`mt-2 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums whitespace-nowrap ${tone.countClass}`}
+                    >
+                      {count} {count === 1 ? 'opción' : 'opciones'}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7">
+            <>
+              {/* Wholesale Category Switcher Tabs */}
+              <div
+                role="tablist"
+                aria-label="Categorías al por mayor"
+                className="flex items-center gap-2 overflow-x-auto pb-4 mb-7 border-b border-white/15 scrollbar-thin"
+              >
+                {wholesaleCategories.map((cat) => {
+                  const active = selectedCategory === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      role="tab"
+                      aria-selected={active}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat.id)}
+                      className={`inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-2xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#DFC4FA] ${
+                        active
+                          ? 'bg-[#EAE0D5] text-[#1E0A33] font-semibold'
+                          : 'bg-white/10 text-[#E2D4F0] hover:bg-white/20 hover:text-white'
+                      }`}
+                    >
+                      {renderCategoryIcon(cat.id, cat.icon, 'w-4 h-4 shrink-0')}
+                      <span>{cat.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Wholesale Grid */}
+              {filteredWholesale.length === 0 ? (
+                <div className="py-14 px-6 text-center rounded-2xl border border-white/15 bg-white/5">
+                  <p className="font-serif text-2xl font-semibold text-white mb-2">
+                    No encontramos artículos mayoristas con esa búsqueda
+                  </p>
+                  <p className="text-sm text-[#D6C5E8] max-w-md mx-auto mb-6">
+                    Consúltanos por WhatsApp y te armamos un presupuesto
+                    personalizado desde 12 unidades.
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategory(null);
+                        setSearchQuery('');
+                      }}
+                      className="px-5 py-2.5 rounded-xl bg-[#EAE0D5] text-[#1E0A33] text-sm font-semibold hover:bg-white transition-colors cursor-pointer"
+                    >
+                      Volver a los apartados
+                    </button>
+                    <a
+                      href={wholesaleWaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => onWhatsappSent?.(e)}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/30 text-white text-sm font-medium hover:bg-white/10 transition-colors"
+                    >
+                      <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                      <span>Cotizar por WhatsApp</span>
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7">
               {filteredWholesale.map((product) => {
                 const isAdded = addedId === product.id;
                 const gallery = getProductImages(product);
@@ -522,6 +607,7 @@ export function WholesaleSection({
                           href={whatsappDirect}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={(e) => onWhatsappSent?.(e)}
                           aria-label={`Consultar ${product.name} por WhatsApp`}
                           title="Pedir directo por WhatsApp"
                           className="inline-flex items-center justify-center w-[42px] h-[42px] rounded-xl border border-[#C9A7EB] text-[#2F104B] hover:border-[#2F104B] hover:bg-[#2F104B] hover:text-white transition-colors shrink-0"
@@ -534,6 +620,8 @@ export function WholesaleSection({
                 );
               })}
             </div>
+              )}
+            </>
           )}
         </div>
       </div>

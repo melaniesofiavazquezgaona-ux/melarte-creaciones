@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Cormorant Garamond", Georgia, Cambria, "Times New Roman", serif;
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Fraunces", Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-script: "Pacifico", cursive;
 
   --color-cream: #FDFBF9;
   --color-beige-light: #F6F1EB;
@@ -23,7 +24,7 @@
     scroll-behavior: smooth;
     font-family: var(--font-sans);
     color: #141118;
-    background-color: #FAF7FD;
+    background-color: #FAF5FF;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -40,10 +41,84 @@
   }
 }
 
+.font-serif {
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+}
+
+.font-script {
+  font-family: var(--font-script);
+  font-weight: 400;
+}
+
+.font-logo-preserved {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.melarte-checker-strip {
+  background-color: #FAF5FF;
+  background-image: conic-gradient(
+    #DFC4FA 90deg,
+    #FAF5FF 90deg 180deg,
+    #DFC4FA 180deg 270deg,
+    #FAF5FF 270deg
+  );
+  background-size: 28px 28px;
+}
+
+.melarte-checker-strip-dark {
+  background-color: #4A1F73;
+  background-image: conic-gradient(
+    #C9A3EC 90deg,
+    #5F2B8E 90deg 180deg,
+    #C9A3EC 180deg 270deg,
+    #5F2B8E 270deg
+  );
+  background-size: 26px 26px;
+}
+
 .text-balance {
   text-wrap: balance;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+@keyframes melarte-heart-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.35) rotate(0deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--tx) * 0.25), calc(-50% + var(--ty) * 0.25)) scale(1.15) rotate(calc(var(--rot) * 0.3));
+  }
+  75% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0.7) rotate(var(--rot));
+  }
+}
+
+@keyframes melarte-gentle-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(2deg);
+  }
+}
+
+.animate-melarte-heart {
+  animation: melarte-heart-burst 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-melarte-float {
+  animation: melarte-gentle-float 6.5s ease-in-out infinite;
+}
+
+.animate-melarte-float-delayed {
+  animation: melarte-gentle-float 8s ease-in-out 1.4s infinite;
 }

@@ -83,6 +83,18 @@
           "maxLength": 200,
           "description": "Texto guía para la personalización del cliente."
         },
+        "variantPrices": {
+          "type": "array",
+          "description": "Precios personalizados para cada variante de diseño."
+        },
+        "variantImages": {
+          "type": "array",
+          "description": "Fotos personalizadas e independientes para cada opción o variante del producto."
+        },
+        "sizeDeltas": {
+          "type": "object",
+          "description": "Ajustes de precio independientes por talle."
+        },
         "active": {
           "type": "boolean",
           "description": "Define si el producto es visible en el catálogo público."
@@ -123,7 +135,7 @@
     },
     "CatalogCategory": {
       "title": "CatalogCategory",
-      "description": "Sección personalizada o campaña de temporada (ej. Navidad, Día de la Amistad) gestionada desde el panel privado.",
+      "description": "Sección personalizada o campaña de temporada (ej. Combos, Navidad, Día de la Amistad) gestionada desde el panel privado.",
       "type": "object",
       "properties": {
         "id": {
@@ -138,6 +150,16 @@
           "minLength": 2,
           "maxLength": 50,
           "description": "Nombre visible de la sección en el catálogo."
+        },
+        "icon": {
+          "type": "string",
+          "enum": ["combos", "sparkles", "heart", "snowflake", "shirt", "gift", "star", "tag", "palette", "gem"],
+          "description": "Icono característico del globito de la sección."
+        },
+        "tone": {
+          "type": "string",
+          "enum": ["lavanda", "lila", "orquidea", "violeta", "amatista", "ciruela"],
+          "description": "Tono lila o morado del globito de la sección."
         },
         "active": {
           "type": "boolean",

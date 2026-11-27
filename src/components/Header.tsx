@@ -5,15 +5,15 @@ import { CategoryId } from '../data/catalog';
 interface HeaderProps {
   cartCount: number;
   onOpenCart: () => void;
-  onSelectCategory: (cat: CategoryId) => void;
+  onSelectCategory: (cat: CategoryId | null) => void;
 }
 
 export function Header({ cartCount, onOpenCart, onSelectCategory }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const handleNavClick = (cat?: CategoryId, sectionId?: string) => {
+  const handleNavClick = (cat?: CategoryId | null, sectionId?: string) => {
     setMobileMenuOpen(false);
-    if (cat) {
+    if (cat !== undefined) {
       onSelectCategory(cat);
     }
     if (sectionId) {
@@ -42,7 +42,7 @@ export function Header({ cartCount, onOpenCart, onSelectCategory }: HeaderProps)
             className="w-8 h-8 object-contain shrink-0 bg-transparent"
             referrerPolicy="no-referrer"
           />
-          <span className="font-serif text-xl sm:text-2xl font-semibold tracking-tight text-[#2F104B]">
+          <span className="font-logo-preserved text-xl sm:text-2xl font-semibold tracking-tight text-[#2F104B]">
             MelArte Creaciones
           </span>
         </a>
@@ -56,7 +56,7 @@ export function Header({ cartCount, onOpenCart, onSelectCategory }: HeaderProps)
             href="#catalogo"
             onClick={(e) => {
               e.preventDefault();
-              handleNavClick('todas', 'catalogo');
+              handleNavClick(null, 'catalogo');
             }}
             className="hover:text-[#4B1D74] transition-colors whitespace-nowrap shrink-0 py-1 border-b border-transparent hover:border-[#7242A6]"
           >
@@ -130,10 +130,10 @@ export function Header({ cartCount, onOpenCart, onSelectCategory }: HeaderProps)
         >
           <button
             type="button"
-            onClick={() => handleNavClick('todas', 'catalogo')}
+            onClick={() => handleNavClick(null, 'catalogo')}
             className="text-left px-3 py-2.5 rounded-lg text-sm font-medium text-[#141118] hover:bg-[#EFE5FA] hover:text-[#4B1D74]"
           >
-            Catálogo Completo
+            Catálogo (Apartados)
           </button>
           <button
             type="button"

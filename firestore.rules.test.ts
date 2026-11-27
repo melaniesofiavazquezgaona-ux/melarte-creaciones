@@ -124,4 +124,20 @@ export const DIRTY_DOZEN_CASES: RuleTestCase[] = [
     path: '/categories',
     expected: 'PERMISSION_DENIED',
   },
+  {
+    name: '16. Admin cannot write unwhitelisted key inside sizeDeltas map',
+    actor: 'verified_admin',
+    operation: 'update',
+    path: '/products/remera-personalizada',
+    payload: { sizeDeltas: { UnknownSize: 1000 } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '17. Admin cannot write invalid icon or tone on custom category',
+    actor: 'verified_admin',
+    operation: 'create',
+    path: '/categories/combos',
+    payload: { id: 'combos', label: 'Combos', icon: 'invalid_icon' },
+    expected: 'PERMISSION_DENIED',
+  },
 ];

@@ -5,6 +5,7 @@ import {
   WHATSAPP_DISPLAY,
   buildWhatsAppUrl,
 } from '../data/catalog';
+import { CraftBackdropDoodles } from './CraftBackdropDoodles';
 
 function TikTokIcon({ className }: { className?: string }) {
   return (
@@ -34,23 +35,28 @@ function FacebookIcon({ className }: { className?: string }) {
 
 interface ContactFooterProps {
   onOpenAdmin: () => void;
+  onWhatsappSent?: (event?: React.MouseEvent<HTMLElement>) => void;
 }
 
-export function ContactFooter({ onOpenAdmin }: ContactFooterProps) {
+export function ContactFooter({ onOpenAdmin, onWhatsappSent }: ContactFooterProps) {
   const waHref = buildWhatsAppUrl(
     'Hola MelArte Creaciones! Quisiera hacer un pedido o consultar precios.'
   );
 
   return (
-    <footer id="contacto" className="bg-[#EFE6FA] border-t border-[#D7C4EC]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-16">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center pb-12 border-b border-[#D5BEEB]">
+    <footer
+      id="contacto"
+      className="relative overflow-hidden bg-gradient-to-b from-[#EDE0FB] to-[#DFC4FA] border-t border-[#C9A7EB]"
+    >
+      <CraftBackdropDoodles variant="footer" />
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center pb-12 border-b border-[#C9A7EB]/75">
           {/* Left: Direct Order Invitation */}
           <div className="lg:col-span-6 space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#6E3FA0]">
-              Atención Personalizada
+            <p className="font-script text-xl sm:text-2xl text-[#5D2A8E]">
+              Atención personalizada
             </p>
-            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-[#1E0A33] text-balance">
+            <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#1E0A33] text-balance">
               ¿Lista para crear tu próximo regalo o souvenir?
             </h2>
             <p className="text-sm sm:text-base text-[#4B3D5C] max-w-lg leading-relaxed">
@@ -70,6 +76,7 @@ export function ContactFooter({ onOpenAdmin }: ContactFooterProps) {
               href={waHref}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={(e) => onWhatsappSent?.(e)}
               className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 min-h-[48px] rounded-xl bg-[#4B1D74] text-white text-sm font-semibold hover:bg-[#2F104B] transition-colors whitespace-nowrap"
             >
               <MessageCircle className="w-4 h-4" aria-hidden="true" />

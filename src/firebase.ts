@@ -2,7 +2,13 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
-import { CategoryId, CategoryOption, ProductItem } from './data/catalog';
+import {
+  CategoryIconId,
+  CategoryId,
+  CategoryOption,
+  CategoryToneId,
+  ProductItem,
+} from './data/catalog';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -94,6 +100,9 @@ export interface CloudProductDoc {
   images?: string[];
   colorPalette: 'hilo' | 'prenda' | 'general';
   customPlaceholder?: string;
+  variantPrices?: number[];
+  variantImages?: string[];
+  sizeDeltas?: Record<string, number>;
   active: boolean;
   ownerUid: string;
   createdAt?: unknown;
@@ -103,6 +112,8 @@ export interface CloudProductDoc {
 export interface CloudCategoryDoc {
   id: string;
   label: string;
+  icon?: CategoryIconId;
+  tone?: CategoryToneId;
   active: boolean;
   ownerUid: string;
   createdAt?: unknown;
@@ -116,10 +127,17 @@ export function mergeCategories(
   const baseIds = new Set(baseCategories.map((c) => c.id));
   const customActive: CategoryOption[] = cloudCategories
     .filter((c) => c.active && !baseIds.has(c.id) && c.id !== 'todas')
-    .map((c) => ({ id: c.id, label: c.label }));
+    .map((c) => ({
+      id: c.id,
+      label: c.label,
+      icon: c.icon ?? 'combos',
+      tone: c.tone ?? 'orquidea',
+    }));
 
   const [allTab, ...restBase] = baseCategories;
-  return allTab ? [allTab, ...customActive, ...restBase] : [...customActive, ...baseCategories];
+  return allTab
+    ? [allTab, ...customActive, ...restBase]
+    : [...customActive, ...baseCategories];
 }
 
 export function mergeCatalogProducts(
@@ -147,7 +165,8 @@ export function mergeCatalogProducts(
       sizeInfo: d.sizeInfo,
       description: d.description,
       image: d.image,
-      images: Array.isArray(d.images) && d.images.length > 0 ? d.images : undefined,
+      images:
+        Array.isArray(d.images) && d.images.length > 0 ? d.images : undefined,
       colorPalette: d.colorPalette,
       customPlaceholder: d.customPlaceholder ?? 'Especificar colores y diseño',
     }));
@@ -159,6 +178,37 @@ export function mergeCatalogProducts(
     if (!override) {
       mergedBase.push(base);
     } else if (override.active) {
+      const mergedVariants = base.variants
+        ? base.variants.map((v, idx) => ({
+            ...v,
+            price:
+              Array.isArray(override.variantPrices) &&
+              typeof override.variantPrices[idx] === 'number'
+                ? override.variantPrices[idx]
+                : v.price,
+            image:
+              Array.isArray(override.variantImages) &&
+              typeof override.variantImages[idx] === 'string' &&
+              override.variantImages[idx].trim().length > 0
+                ? override.variantImages[idx].trim()
+                : v.image,
+          }))
+        : base.variants;
+
+      const mergedSizeGroups =
+        base.sizeGroups && override.sizeDeltas
+          ? base.sizeGroups.map((grp) => ({
+              ...grp,
+              sizes: grp.sizes.map((s) => ({
+                ...s,
+                priceDelta:
+                  typeof override.sizeDeltas?.[s.label] === 'number'
+                    ? override.sizeDeltas[s.label]
+                    : s.priceDelta,
+              })),
+            }))
+          : base.sizeGroups;
+
       mergedBase.push({
         ...base,
         name: override.name,
@@ -176,6 +226,8 @@ export function mergeCatalogProducts(
           Array.isArray(override.images) && override.images.length > 0
             ? override.images
             : base.images,
+        variants: mergedVariants,
+        sizeGroups: mergedSizeGroups,
         colorPalette: override.colorPalette,
         customPlaceholder:
           override.customPlaceholder ?? base.customPlaceholder,

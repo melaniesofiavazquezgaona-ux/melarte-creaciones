@@ -9,6 +9,8 @@ import {
   Check,
   ShoppingBag,
   FileText,
+  Truck,
+  Store,
 } from 'lucide-react';
 import {
   ProductItem,
@@ -35,6 +37,7 @@ interface OrderDrawerProps {
   onUpdateQty: (key: string, nextQty: number) => void;
   onRemoveItem: (key: string) => void;
   onClearCart: () => void;
+  onWhatsappSent?: (event?: React.MouseEvent<HTMLElement>) => void;
 }
 
 export function OrderDrawer({
@@ -44,9 +47,13 @@ export function OrderDrawer({
   onUpdateQty,
   onRemoveItem,
   onClearCart,
+  onWhatsappSent,
 }: OrderDrawerProps) {
   const [customerName, setCustomerName] = useState('');
   const [customerNote, setCustomerNote] = useState('');
+  const [deliveryMethod, setDeliveryMethod] = useState<'delivery' | 'retiro'>(
+    'delivery'
+  );
   const [wantsInvoice, setWantsInvoice] = useState(false);
   const [invoiceName, setInvoiceName] = useState('');
   const [invoiceRuc, setInvoiceRuc] = useState('');
@@ -99,11 +106,16 @@ export function OrderDrawer({
         : `*Total estimado:* ${formatGs(subtotal)}`
     );
 
+    lines.push(
+      `*Modalidad de entrega:* ${
+        deliveryMethod === 'delivery' ? 'Delivery' : 'Retiro del taller'
+      }`
+    );
     if (customerName.trim()) {
       lines.push(`*Nombre:* ${customerName.trim()}`);
     }
     if (customerNote.trim()) {
-      lines.push(`*Ciudad / Envío / Nota:* ${customerNote.trim()}`);
+      lines.push(`*Ciudad / Dirección / Nota:* ${customerNote.trim()}`);
     }
     if (wantsInvoice) {
       lines.push('*Factura legal:* Sí, solicito factura');
@@ -320,6 +332,41 @@ export function OrderDrawer({
                   />
                 </div>
 
+                {/* Delivery vs Retiro del taller */}
+                <div>
+                  <span className="block text-xs font-semibold text-[#141118] mb-1.5">
+                    Modalidad de entrega
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryMethod('delivery')}
+                      aria-pressed={deliveryMethod === 'delivery'}
+                      className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                        deliveryMethod === 'delivery'
+                          ? 'border-[#2F104B] bg-[#2F104B] text-white shadow-xs'
+                          : 'border-[#DFCFF0] bg-white text-[#2F104B] hover:border-[#4B1D74] hover:bg-[#F5EEFC]'
+                      }`}
+                    >
+                      <Truck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Con Delivery</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryMethod('retiro')}
+                      aria-pressed={deliveryMethod === 'retiro'}
+                      className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                        deliveryMethod === 'retiro'
+                          ? 'border-[#2F104B] bg-[#2F104B] text-white shadow-xs'
+                          : 'border-[#DFCFF0] bg-white text-[#2F104B] hover:border-[#4B1D74] hover:bg-[#F5EEFC]'
+                      }`}
+                    >
+                      <Store className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Retirar del taller</span>
+                    </button>
+                  </div>
+                </div>
+
                 {/* Optional Legal Invoice Toggle */}
                 <div className="pt-1">
                   <button
@@ -406,6 +453,7 @@ export function OrderDrawer({
               href={whatsappOrderUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={(e) => onWhatsappSent?.(e)}
               className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] rounded-xl bg-[#2F104B] text-white text-sm font-semibold hover:bg-[#1E0A33] transition-colors"
             >
               <MessageCircle className="w-4 h-4" aria-hidden="true" />

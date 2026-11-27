@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { Check, ShoppingBag } from 'lucide-react';
 import { Header } from './components/Header';
@@ -9,6 +9,11 @@ import { ContactFooter } from './components/ContactFooter';
 import { CustomOrderPayload, ProductModal } from './components/ProductModal';
 import { CartEntry, OrderDrawer } from './components/OrderDrawer';
 import { AdminPanelModal } from './components/AdminPanelModal';
+import {
+  HeartParticle,
+  PurpleHeartBurstLayer,
+  createPurpleHeartBurst,
+} from './components/PurpleHeartBurst';
 import { CATEGORIES, CategoryId, PRODUCTS, ProductItem } from './data/catalog';
 import {
   CloudCategoryDoc,
@@ -23,13 +28,17 @@ import {
 const STORAGE_KEY = 'melarte_pedido_2026_v1';
 
 export default function App() {
-  const [selectedCategory, setSelectedCategory] = useState<CategoryId>('todas');
+  const [selectedCategory, setSelectedCategory] = useState<CategoryId | null>(
+    null
+  );
   const [activeProduct, setActiveProduct] = useState<ProductItem | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(
     () => window.location.hash === '#admin'
   );
   const [toastProduct, setToastProduct] = useState<string | null>(null);
+  const [heartParticles, setHeartParticles] = useState<HeartParticle[]>([]);
+  const heartIdRef = useRef(1);
   const [cloudProducts, setCloudProducts] = useState<CloudProductDoc[]>([]);
   const [cloudCategories, setCloudCategories] = useState<CloudCategoryDoc[]>([]);
 
@@ -84,7 +93,7 @@ export default function App() {
     return () => unsub();
   }, []);
 
-  // Subscribe to published custom seasonal categories in Firestore
+  // Subscribe to published custom seasonal/combo categories in Firestore
   useEffect(() => {
     const path = 'categories';
     const q = query(collection(db, path), where('active', '==', true));
@@ -116,10 +125,11 @@ export default function App() {
 
   useEffect(() => {
     if (
+      selectedCategory !== null &&
       selectedCategory !== 'todas' &&
       !mergedCategories.some((c) => c.id === selectedCategory)
     ) {
-      setSelectedCategory('todas');
+      setSelectedCategory(null);
     }
   }, [mergedCategories, selectedCategory]);
 
@@ -128,6 +138,30 @@ export default function App() {
     window.setTimeout(() => {
       setToastProduct((prev) => (prev === productName ? null : prev));
     }, 3200);
+  };
+
+  const triggerThankYouHeart = (event?: React.MouseEvent<HTMLElement>) => {
+    let originX = window.innerWidth / 2;
+    let originY = window.innerHeight * 0.72;
+
+    if (event?.currentTarget) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      originX = rect.left + rect.width / 2;
+      originY = rect.top + rect.height / 2;
+    } else if (event && (event.clientX || event.clientY)) {
+      originX = event.clientX;
+      originY = event.clientY;
+    }
+
+    const baseId = heartIdRef.current;
+    heartIdRef.current += 20;
+    const burst = createPurpleHeartBurst(originX, originY, baseId);
+    const burstIds = new Set(burst.map((b) => b.id));
+
+    setHeartParticles((prev) => [...prev, ...burst]);
+    window.setTimeout(() => {
+      setHeartParticles((prev) => prev.filter((p) => !burstIds.has(p.id)));
+    }, 1400);
   };
 
   const addOrderEntry = (payload: CustomOrderPayload) => {
@@ -203,8 +237,8 @@ export default function App() {
     setCartItems([]);
   };
 
-  const scrollToCatalog = (cat?: CategoryId) => {
-    if (cat) {
+  const scrollToCatalog = (cat?: CategoryId | null) => {
+    if (cat !== undefined) {
       setSelectedCategory(cat);
     }
     const el = document.getElementById('catalogo');
@@ -239,11 +273,12 @@ export default function App() {
 
       <main className="flex-1">
         <Hero
-          onExploreCatalog={() => scrollToCatalog('todas')}
+          onExploreCatalog={() => scrollToCatalog(null)}
           onExploreWholesale={() => {
             const el = document.getElementById('mayoristas');
             if (el) el.scrollIntoView({ behavior: 'smooth' });
           }}
+          onWhatsappSent={triggerThankYouHeart}
         />
 
         <CatalogSection
@@ -259,6 +294,7 @@ export default function App() {
               document.getElementById('mayoristas');
             if (el) el.scrollIntoView({ behavior: 'smooth' });
           }}
+          onWhatsappSent={triggerThankYouHeart}
         />
 
         <WholesaleSection
@@ -266,15 +302,20 @@ export default function App() {
           categories={mergedCategories}
           onSelectProduct={(product) => setActiveProduct(product)}
           onQuickAdd={handleQuickAdd}
+          onWhatsappSent={triggerThankYouHeart}
         />
       </main>
 
-      <ContactFooter onOpenAdmin={openAdmin} />
+      <ContactFooter
+        onOpenAdmin={openAdmin}
+        onWhatsappSent={triggerThankYouHeart}
+      />
 
       <ProductModal
         product={activeProduct}
         onClose={() => setActiveProduct(null)}
         onAddToOrder={addOrderEntry}
+        onWhatsappSent={triggerThankYouHeart}
       />
 
       <OrderDrawer
@@ -284,9 +325,13 @@ export default function App() {
         onUpdateQty={handleUpdateQty}
         onRemoveItem={handleRemoveItem}
         onClearCart={handleClearCart}
+        onWhatsappSent={triggerThankYouHeart}
       />
 
       <AdminPanelModal isOpen={adminOpen} onClose={closeAdmin} />
+
+      {/* Fleeting Purple Hearts Bursting from Clicked WhatsApp Button */}
+      <PurpleHeartBurstLayer particles={heartParticles} />
 
       {/* Non-intrusive Feedback Toast when adding an item */}
       {toastProduct && !cartOpen && (

@@ -33,12 +33,19 @@ import {
 } from 'lucide-react';
 import {
   CATEGORIES,
+  CategoryIconId,
   CategoryId,
+  CategoryToneId,
   PRODUCTS,
   ProductItem,
   formatGs,
   getProductImages,
 } from '../data/catalog';
+import {
+  CATEGORY_TONE_STYLES,
+  ICON_PICKER_OPTIONS,
+  renderCategoryIcon,
+} from './CategoryGlobitoMeta';
 import {
   ADMIN_EMAIL,
   CloudCategoryDoc,
@@ -53,6 +60,19 @@ import {
 interface AdminPanelModalProps {
   isOpen: boolean;
   onClose: () => void;
+}
+
+interface VariantEditRow {
+  label: string;
+  price: string;
+  image: string;
+  defaultImage: string;
+}
+
+interface SizeEditRow {
+  group: string;
+  label: string;
+  effectivePrice: string;
 }
 
 interface ProductFormState {
@@ -72,6 +92,8 @@ interface ProductFormState {
   imageUrlInput: string;
   colorPalette: 'hilo' | 'prenda' | 'general';
   customPlaceholder: string;
+  variantEdits: VariantEditRow[];
+  sizeEdits: SizeEditRow[];
   active: boolean;
 }
 
@@ -94,6 +116,8 @@ const EMPTY_FORM: ProductFormState = {
   imageUrlInput: '',
   colorPalette: 'hilo',
   customPlaceholder: 'Ej: Colores e iniciales a elección',
+  variantEdits: [],
+  sizeEdits: [],
   active: true,
 };
 
@@ -109,7 +133,11 @@ function slugifyId(text: string): string {
   return `${base || 'producto'}-${suffix}`;
 }
 
-async function compressImageFile(file: File): Promise<string> {
+async function compressImageFile(
+  file: File,
+  initialMaxSide = 680,
+  maxChars = 145000
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
@@ -141,7 +169,7 @@ async function compressImageFile(file: File): Promise<string> {
 
           let quality = 0.78;
           let dataUrl = canvas.toDataURL('image/jpeg', quality);
-          while (dataUrl.length > 135000 && quality > 0.36) {
+          while (dataUrl.length > maxChars - 10000 && quality > 0.34) {
             quality -= 0.1;
             dataUrl = canvas.toDataURL('image/jpeg', quality);
           }
@@ -149,11 +177,11 @@ async function compressImageFile(file: File): Promise<string> {
         };
 
         try {
-          let dataUrl = tryEncode(680);
-          if (dataUrl.length > 145000) {
-            dataUrl = tryEncode(520);
+          let dataUrl = tryEncode(initialMaxSide);
+          if (dataUrl.length > maxChars) {
+            dataUrl = tryEncode(Math.round(initialMaxSide * 0.76));
           }
-          if (dataUrl.length > 155000) {
+          if (dataUrl.length > maxChars + 12000) {
             reject(
               new Error(
                 'Una imagen sigue siendo muy pesada para guardar varias juntas. Prueba con otra foto.'
@@ -188,6 +216,8 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
   const [listTab, setListTab] = useState<'cloud' | 'base' | 'sections'>('cloud');
 
   const [sectionLabelInput, setSectionLabelInput] = useState('');
+  const [sectionIcon, setSectionIcon] = useState<CategoryIconId>('combos');
+  const [sectionTone, setSectionTone] = useState<CategoryToneId>('orquidea');
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [sectionSaving, setSectionSaving] = useState(false);
   const [sectionMessage, setSectionMessage] = useState<{
@@ -384,10 +414,75 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
     }));
   };
 
+  const handleVariantImageUpload = async (
+    idx: number,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setFormMessage(null);
+    try {
+      const compressed = await compressImageFile(file, 440, 82000);
+      setForm((prev) => ({
+        ...prev,
+        variantEdits: prev.variantEdits.map((row, rIdx) =>
+          rIdx === idx ? { ...row, image: compressed } : row
+        ),
+      }));
+    } catch (err) {
+      setFormMessage({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'No se pudo cargar la foto para esta opción.',
+      });
+    }
+  };
+
   const loadProductIntoForm = (
     p: ProductItem | CloudProductDoc,
     isBaseOverride: boolean
   ) => {
+    const baseDef = PRODUCTS.find((b) => b.id === p.id);
+    const override = cloudById.get(p.id);
+
+    const variantEdits: VariantEditRow[] = baseDef?.variants
+      ? baseDef.variants.map((v, idx) => ({
+          label: v.label,
+          price: String(
+            typeof override?.variantPrices?.[idx] === 'number'
+              ? override.variantPrices[idx]
+              : v.price
+          ),
+          image: override?.variantImages?.[idx]?.trim() || v.image || '',
+          defaultImage: v.image || '',
+        }))
+      : [];
+
+    const anchorPrice =
+      variantEdits.length > 0
+        ? Math.max(0, Number(variantEdits[0].price) || 0)
+        : Number(p.price ?? baseDef?.price ?? 0);
+
+    const sizeEdits: SizeEditRow[] = baseDef?.sizeGroups
+      ? baseDef.sizeGroups.flatMap((grp) =>
+          grp.sizes.map((s) => {
+            const delta =
+              override?.sizeDeltas &&
+              typeof override.sizeDeltas[s.label] === 'number'
+                ? override.sizeDeltas[s.label]
+                : s.priceDelta;
+            return {
+              group: grp.group,
+              label: s.label,
+              effectivePrice: String(Math.max(0, anchorPrice + delta)),
+            };
+          })
+        )
+      : [];
+
     setForm({
       editingId: p.id,
       isBaseOverride,
@@ -405,6 +500,8 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
       imageUrlInput: '',
       colorPalette: p.colorPalette ?? 'general',
       customPlaceholder: p.customPlaceholder ?? '',
+      variantEdits,
+      sizeEdits,
       active: 'active' in p ? p.active : true,
     });
     setFormMessage(null);
@@ -420,7 +517,11 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
     const description = form.description.trim().slice(0, 600);
     const pendingUrl = form.imageUrlInput.trim();
     const combinedImages = [...form.images];
-    if (pendingUrl && combinedImages.length < MAX_PRODUCT_PHOTOS && !combinedImages.includes(pendingUrl)) {
+    if (
+      pendingUrl &&
+      combinedImages.length < MAX_PRODUCT_PHOTOS &&
+      !combinedImages.includes(pendingUrl)
+    ) {
       combinedImages.push(pendingUrl);
     }
     const cleanImages = combinedImages
@@ -429,9 +530,48 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
       .slice(0, MAX_PRODUCT_PHOTOS);
     const primaryImage = cleanImages[0] ?? '';
 
-    const numericPrice = form.isConsultPrice
+    const cleanVariantPrices = form.variantEdits.map((v) =>
+      Math.max(0, Math.min(50000000, Math.round(Number(v.price) || 0)))
+    );
+
+    const cleanVariantImages = form.variantEdits.map((v) =>
+      v.image.trim().slice(0, 250000)
+    );
+    const hasVariantImages =
+      cleanVariantImages.length > 0 && cleanVariantImages.some(Boolean);
+
+    let numericPrice = form.isConsultPrice
       ? 0
       : Math.max(0, Math.min(50000000, Number(form.price) || 0));
+
+    const anchorPrice =
+      cleanVariantPrices.length > 0 ? cleanVariantPrices[0] : numericPrice;
+
+    const cleanSizeDeltas: Record<string, number> = {};
+    form.sizeEdits.forEach((s) => {
+      const target = Math.max(
+        0,
+        Math.min(50000000, Math.round(Number(s.effectivePrice) || 0))
+      );
+      cleanSizeDeltas[s.label] = Math.max(
+        -5000000,
+        Math.min(5000000, target - anchorPrice)
+      );
+    });
+
+    if (!form.isConsultPrice) {
+      if (form.sizeEdits.length > 0) {
+        const minSizePrice = Math.min(
+          ...form.sizeEdits.map((s) =>
+            Math.max(0, Math.round(Number(s.effectivePrice) || 0))
+          )
+        );
+        numericPrice = Math.max(0, Math.min(50000000, minSizePrice));
+      } else if (cleanVariantPrices.length > 0) {
+        numericPrice = Math.min(...cleanVariantPrices);
+      }
+    }
+
     const numericMinQty = form.isWholesale
       ? Math.max(1, Math.min(10000, Number(form.minQty) || 12))
       : 1;
@@ -465,11 +605,32 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
       return;
     }
 
+    const totalImageBytes =
+      cleanImages.reduce((acc, s) => acc + s.length, 0) +
+      cleanVariantImages.reduce((acc, s) => acc + s.length, 0);
+    if (totalImageBytes > 900000) {
+      setFormMessage({
+        type: 'error',
+        text: 'El conjunto de fotos supera el límite de tamaño. Reduce la cantidad de fotos de galería o usa imágenes más livianas.',
+      });
+      return;
+    }
+
     setSaving(true);
     try {
       const targetId = form.editingId ?? slugifyId(name);
       const existsInCloud = cloudById.has(targetId);
       const docRef = doc(db, 'products', targetId);
+
+      const optionalPricingFields = {
+        ...(cleanVariantPrices.length > 0
+          ? { variantPrices: cleanVariantPrices }
+          : {}),
+        ...(hasVariantImages ? { variantImages: cleanVariantImages } : {}),
+        ...(Object.keys(cleanSizeDeltas).length > 0
+          ? { sizeDeltas: cleanSizeDeltas }
+          : {}),
+      };
 
       if (existsInCloud) {
         await updateDoc(docRef, {
@@ -487,6 +648,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
           images: cleanImages,
           colorPalette: form.colorPalette,
           customPlaceholder: form.customPlaceholder.trim().slice(0, 200),
+          ...optionalPricingFields,
           active: form.active,
           updatedAt: serverTimestamp(),
         });
@@ -507,6 +669,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
           images: cleanImages,
           colorPalette: form.colorPalette,
           customPlaceholder: form.customPlaceholder.trim().slice(0, 200),
+          ...optionalPricingFields,
           active: form.active,
           ownerUid: user.uid,
           createdAt: serverTimestamp(),
@@ -606,7 +769,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
     if (label.length < 2) {
       setSectionMessage({
         type: 'error',
-        text: 'Escribe un nombre de al menos 2 letras (ej. Navidad o Día de la Amistad).',
+        text: 'Escribe un nombre de al menos 2 letras (ej. Combos, Navidad o Día de la Amistad).',
       });
       return;
     }
@@ -616,18 +779,23 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
       if (editingSectionId) {
         await updateDoc(doc(db, 'categories', editingSectionId), {
           label,
+          icon: sectionIcon,
+          tone: sectionTone,
           updatedAt: serverTimestamp(),
         });
         setSectionMessage({
           type: 'success',
-          text: `Sección "${label}" actualizada.`,
+          text: `Globito "${label}" actualizado.`,
         });
       } else {
         const newId = slugifyId(label).slice(0, 58);
-        const safeId = newId === 'todas' ? `sec-${Date.now().toString(36)}` : newId;
+        const safeId =
+          newId === 'todas' ? `sec-${Date.now().toString(36)}` : newId;
         await setDoc(doc(db, 'categories', safeId), {
           id: safeId,
           label,
+          icon: sectionIcon,
+          tone: sectionTone,
           active: true,
           ownerUid: user.uid,
           createdAt: serverTimestamp(),
@@ -636,10 +804,12 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
         setForm((prev) => ({ ...prev, category: safeId }));
         setSectionMessage({
           type: 'success',
-          text: `Sección "${label}" creada y seleccionada en el formulario para agregar productos.`,
+          text: `Globito "${label}" creado en tu catálogo y listo para recibir productos.`,
         });
       }
       setSectionLabelInput('');
+      setSectionIcon('combos');
+      setSectionTone('orquidea');
       setEditingSectionId(null);
     } catch (err) {
       handleFirestoreError(
@@ -907,7 +1077,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-[#1E0A33] mb-1">
-                      Precio en Guaraníes (Gs.)
+                      Precio base en Guaraníes (Gs.)
                     </label>
                     <input
                       type="number"
@@ -939,6 +1109,160 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                     />
                   </div>
                 </div>
+
+                {/* Independent Variant / Design Size Pricing & Photo */}
+                {form.variantEdits.length > 0 && (
+                  <div className="rounded-xl bg-[#F5EEFC] border border-[#DFCFF0] p-3.5 space-y-2.5">
+                    <div>
+                      <p className="text-xs font-semibold text-[#2F104B]">
+                        Precios y fotos por diseño / opción (Gs.)
+                      </p>
+                      <p className="text-[11px] text-[#5A4B6C]">
+                        Cada opción tiene su precio y su propia foto de referencia independiente.
+                      </p>
+                    </div>
+                    <div className="space-y-2.5">
+                      {form.variantEdits.map((v, idx) => (
+                        <div
+                          key={v.label}
+                          className="rounded-lg bg-white/85 border border-[#DFCFF0] p-2.5 space-y-2"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-11 h-11 rounded-lg bg-[#FAF7FD] border border-[#D4BFEA] overflow-hidden shrink-0 flex items-center justify-center">
+                              {v.image ? (
+                                <img
+                                  src={v.image}
+                                  alt={`Referencia ${v.label}`}
+                                  className="w-full h-full object-cover"
+                                  referrerPolicy="no-referrer"
+                                />
+                              ) : (
+                                <span className="text-[10px] text-[#7A6B8C]">
+                                  Sin foto
+                                </span>
+                              )}
+                            </div>
+
+                            <span className="text-xs text-[#1E0A33] font-semibold leading-tight flex-1 min-w-0">
+                              {v.label}
+                            </span>
+
+                            <input
+                              type="number"
+                              min={0}
+                              max={50000000}
+                              value={v.price}
+                              onChange={(e) => {
+                                const nextVal = e.target.value;
+                                setForm((prev) => ({
+                                  ...prev,
+                                  variantEdits: prev.variantEdits.map((row, rIdx) =>
+                                    rIdx === idx ? { ...row, price: nextVal } : row
+                                  ),
+                                }));
+                              }}
+                              aria-label={`Precio de ${v.label}`}
+                              className="w-24 px-2 py-1.5 rounded-lg border border-[#C9A7EB] bg-white text-xs font-semibold tabular-nums text-right focus:outline-none focus:border-[#4B1D74]"
+                            />
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#EFE6FA] hover:bg-[#DFCFF0] text-[#4B1D74] text-[11px] font-semibold cursor-pointer shrink-0 transition-colors">
+                              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Cambiar foto</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleVariantImageUpload(idx, e)}
+                                className="sr-only"
+                              />
+                            </label>
+                            <input
+                              type="text"
+                              value={v.image}
+                              onChange={(e) => {
+                                const nextImg = e.target.value;
+                                setForm((prev) => ({
+                                  ...prev,
+                                  variantEdits: prev.variantEdits.map((row, rIdx) =>
+                                    rIdx === idx ? { ...row, image: nextImg } : row
+                                  ),
+                                }));
+                              }}
+                              placeholder="O pega URL de la foto de esta opción"
+                              aria-label={`Foto de ${v.label}`}
+                              className="flex-1 min-w-0 px-2 py-1 rounded-lg border border-[#DFCFF0] bg-[#FAF7FD] text-[11px] text-[#3E2F4F] focus:outline-none focus:border-[#4B1D74]"
+                            />
+                            {v.defaultImage && v.image !== v.defaultImage && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    variantEdits: prev.variantEdits.map((row, rIdx) =>
+                                      rIdx === idx
+                                        ? { ...row, image: row.defaultImage }
+                                        : row
+                                    ),
+                                  }))
+                                }
+                                className="px-2 py-1 rounded-lg text-[10px] font-semibold text-[#5E288A] hover:bg-[#EFE6FA] shrink-0 cursor-pointer"
+                              >
+                                Restaurar
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Independent Per-Size Pricing (P, M, G, XG, Body, Talle 2...) */}
+                {form.sizeEdits.length > 0 && (
+                  <div className="rounded-xl bg-[#FAF5FF] border border-[#D4BFEA] p-3.5 space-y-2.5">
+                    <div>
+                      <p className="text-xs font-semibold text-[#2F104B]">
+                        Precios independientes por talle (Gs.)
+                      </p>
+                      <p className="text-[11px] text-[#5A4B6C]">
+                        Precio con el 1.° diseño para cada talle (los demás
+                        diseños suman su diferencia).
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {form.sizeEdits.map((s, idx) => (
+                        <label
+                          key={`${s.group}-${s.label}`}
+                          className="flex flex-col gap-1 p-2 rounded-lg bg-white border border-[#DFCFF0]"
+                        >
+                          <span className="text-[11px] font-semibold text-[#4B1D74] truncate">
+                            {s.label}
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={50000000}
+                            value={s.effectivePrice}
+                            onChange={(e) => {
+                              const nextVal = e.target.value;
+                              setForm((prev) => ({
+                                ...prev,
+                                sizeEdits: prev.sizeEdits.map((row, rIdx) =>
+                                  rIdx === idx
+                                    ? { ...row, effectivePrice: nextVal }
+                                    : row
+                                ),
+                              }));
+                            }}
+                            aria-label={`Precio talle ${s.label}`}
+                            className="w-full px-2 py-1 rounded-md border border-[#D4BFEA] bg-[#FAF7FD] text-xs font-semibold tabular-nums focus:outline-none focus:border-[#4B1D74]"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap gap-4 pt-1">
                   <label className="inline-flex items-center gap-2 text-xs font-medium text-[#1E0A33] cursor-pointer">
@@ -1247,17 +1571,18 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                   <div className="space-y-4">
                     <form
                       onSubmit={handleSaveSection}
-                      className="rounded-2xl bg-white border border-[#DFCFF0] p-4 sm:p-5 space-y-3"
+                      className="rounded-2xl bg-white border border-[#DFCFF0] p-4 sm:p-5 space-y-4"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div>
                           <h4 className="font-serif text-xl font-semibold text-[#1E0A33]">
                             {editingSectionId
-                              ? 'Renombrar sección'
-                              : 'Crear sección de temporada'}
+                              ? 'Editar globito / apartado'
+                              : 'Crear nuevo globito o apartado'}
                           </h4>
                           <p className="text-xs text-[#5A4B6C]">
-                            Crea pestañas nuevas como «Navidad», «Día de la Amistad», «San Valentín» o «Día de la Madre».
+                            Crea apartados propios como «Combos», «Navidad»,
+                            «Día de la Amistad» y elige su ícono y tono lila.
                           </p>
                         </div>
                         {editingSectionId && (
@@ -1266,6 +1591,8 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                             onClick={() => {
                               setEditingSectionId(null);
                               setSectionLabelInput('');
+                              setSectionIcon('combos');
+                              setSectionTone('orquidea');
                               setSectionMessage(null);
                             }}
                             className="text-xs font-semibold text-[#7242A6] hover:underline cursor-pointer shrink-0"
@@ -1274,6 +1601,44 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                           </button>
                         )}
                       </div>
+
+                      {!editingSectionId && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-semibold text-[#5A4B6C] mr-1">
+                            Ideas rápidas:
+                          </span>
+                          {[
+                            {
+                              label: 'Combos',
+                              icon: 'combos' as CategoryIconId,
+                              tone: 'violeta' as CategoryToneId,
+                            },
+                            {
+                              label: 'Navidad',
+                              icon: 'snowflake' as CategoryIconId,
+                              tone: 'amatista' as CategoryToneId,
+                            },
+                            {
+                              label: 'Día de la Amistad',
+                              icon: 'heart' as CategoryIconId,
+                              tone: 'orquidea' as CategoryToneId,
+                            },
+                          ].map((preset) => (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              onClick={() => {
+                                setSectionLabelInput(preset.label);
+                                setSectionIcon(preset.icon);
+                                setSectionTone(preset.tone);
+                              }}
+                              className="px-2.5 py-1 rounded-full bg-[#EFE5FA] border border-[#D4BFEA] text-[11px] font-semibold text-[#2F104B] hover:bg-[#E1CCF8] cursor-pointer"
+                            >
+                              + {preset.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
 
                       {sectionMessage && (
                         <div
@@ -1295,7 +1660,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                           maxLength={50}
                           value={sectionLabelInput}
                           onChange={(e) => setSectionLabelInput(e.target.value)}
-                          placeholder="Ej: Navidad, Día de la Amistad..."
+                          placeholder="Ej: Combos, Navidad, Día de la Amistad..."
                           className="flex-1 px-3.5 py-2.5 rounded-xl border border-[#D4BFEA] bg-[#FAF7FD] text-sm focus:outline-none focus:border-[#4B1D74]"
                         />
                         <button
@@ -1308,96 +1673,185 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                             {sectionSaving
                               ? 'Guardando...'
                               : editingSectionId
-                                ? 'Guardar nombre'
-                                : 'Crear sección'}
+                                ? 'Guardar cambios'
+                                : 'Crear globito'}
                           </span>
                         </button>
+                      </div>
+
+                      {/* Icon Picker */}
+                      <div>
+                        <span className="block text-[11px] font-semibold text-[#1E0A33] mb-1.5">
+                          Ícono del globito
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {ICON_PICKER_OPTIONS.map((opt) => {
+                            const selected = sectionIcon === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => setSectionIcon(opt.id)}
+                                aria-pressed={selected}
+                                title={opt.label}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-medium cursor-pointer transition-colors ${
+                                  selected
+                                    ? 'bg-[#2F104B] border-[#2F104B] text-white'
+                                    : 'bg-[#FAF7FD] border-[#DFCFF0] text-[#2F104B] hover:bg-[#EFE5FA]'
+                                }`}
+                              >
+                                {renderCategoryIcon('', opt.id, 'w-3.5 h-3.5')}
+                                <span>{opt.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Lilac Tone Picker */}
+                      <div>
+                        <span className="block text-[11px] font-semibold text-[#1E0A33] mb-1.5">
+                          Tono lila / morado del globito
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          {Object.values(CATEGORY_TONE_STYLES).map((tone) => {
+                            const selected = sectionTone === tone.id;
+                            return (
+                              <button
+                                key={tone.id}
+                                type="button"
+                                onClick={() => setSectionTone(tone.id)}
+                                aria-pressed={selected}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold cursor-pointer transition-all ${
+                                  selected
+                                    ? 'border-[#2F104B] ring-2 ring-[#4B1D74]/25 bg-white text-[#1E0A33]'
+                                    : 'border-[#DFCFF0] bg-[#FAF7FD] text-[#4B3D5C] hover:bg-white'
+                                }`}
+                              >
+                                <span
+                                  className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
+                                  style={{ backgroundColor: tone.swatchHex }}
+                                  aria-hidden="true"
+                                />
+                                <span>{tone.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </form>
 
                     {cloudCategories.length === 0 ? (
                       <div className="rounded-2xl bg-white border border-[#DFCFF0] p-7 text-center">
                         <p className="font-serif text-lg font-semibold text-[#1E0A33] mb-1">
-                          Aún no creaste secciones de temporada
+                          Aún no creaste globitos propios
                         </p>
                         <p className="text-xs text-[#4B3D5C]">
-                          Cuando crees una arriba (por ejemplo «Navidad»), aparecerá como una pestaña en tu catálogo y podrás elegirla al agregar productos.
+                          Cuando crees uno arriba (por ejemplo «Combos» o
+                          «Navidad»), aparecerá como un nuevo globito con su
+                          ícono y color en tu tienda.
                         </p>
                       </div>
                     ) : (
                       <ul className="space-y-2.5">
-                        {cloudCategories.map((sec) => (
-                          <li
-                            key={sec.id}
-                            className="rounded-xl bg-white border border-[#DFCFF0] p-3.5 flex items-center justify-between gap-3"
-                          >
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold text-[#1E0A33] truncate">
-                                {sec.label}
-                              </p>
-                              <p className="text-xs text-[#5A4B6C]">
-                                {sec.active ? 'Visible en catálogo' : 'Oculta temporalmente'}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setForm({
-                                    ...EMPTY_FORM,
-                                    category: sec.id,
-                                  });
-                                  setFormMessage({
-                                    type: 'success',
-                                    text: `Completa los datos para agregar un producto a "${sec.label}".`,
-                                  });
-                                }}
-                                className="px-2.5 py-1.5 rounded-lg bg-[#EFE6FA] text-[#4B1D74] text-xs font-semibold hover:bg-[#E2CCF6] cursor-pointer"
-                              >
-                                + Producto
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingSectionId(sec.id);
-                                  setSectionLabelInput(sec.label);
-                                  setSectionMessage(null);
-                                }}
-                                title="Renombrar"
-                                aria-label={`Renombrar ${sec.label}`}
-                                className="p-2 rounded-lg border border-[#D4BFEA] text-[#4B1D74] hover:bg-[#EFE6FA] cursor-pointer"
-                              >
-                                <Pencil className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleToggleSectionVisibility(sec)}
-                                title={sec.active ? 'Ocultar sección' : 'Mostrar sección'}
-                                aria-label={
-                                  sec.active
-                                    ? `Ocultar ${sec.label}`
-                                    : `Mostrar ${sec.label}`
-                                }
-                                className="p-2 rounded-lg border border-[#D4BFEA] text-[#4B1D74] hover:bg-[#EFE6FA] cursor-pointer"
-                              >
-                                {sec.active ? (
-                                  <Eye className="w-4 h-4" />
-                                ) : (
-                                  <EyeOff className="w-4 h-4" />
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteSection(sec)}
-                                title="Eliminar sección"
-                                aria-label={`Eliminar ${sec.label}`}
-                                className="p-2 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 cursor-pointer"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </li>
-                        ))}
+                        {cloudCategories.map((sec, idx) => {
+                          const secTone =
+                            CATEGORY_TONE_STYLES[sec.tone ?? 'orquidea'] ??
+                            CATEGORY_TONE_STYLES.orquidea;
+                          return (
+                            <li
+                              key={`${sec.id}-${idx}`}
+                              className="rounded-xl bg-white border border-[#DFCFF0] p-3.5 flex items-center justify-between gap-3"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <span
+                                  className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${secTone.cardClass} ${secTone.titleClass}`}
+                                >
+                                  {renderCategoryIcon(
+                                    sec.id,
+                                    sec.icon,
+                                    'w-4 h-4'
+                                  )}
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="text-sm font-semibold text-[#1E0A33] truncate">
+                                    {sec.label}
+                                  </p>
+                                  <p className="text-xs text-[#5A4B6C]">
+                                    {sec.active
+                                      ? 'Visible como globito'
+                                      : 'Oculta temporalmente'}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setForm({
+                                      ...EMPTY_FORM,
+                                      category: sec.id,
+                                    });
+                                    setFormMessage({
+                                      type: 'success',
+                                      text: `Completa los datos para agregar un producto a "${sec.label}".`,
+                                    });
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-lg bg-[#EFE6FA] text-[#4B1D74] text-xs font-semibold hover:bg-[#E2CCF6] cursor-pointer"
+                                >
+                                  + Producto
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingSectionId(sec.id);
+                                    setSectionLabelInput(sec.label);
+                                    setSectionIcon(sec.icon ?? 'combos');
+                                    setSectionTone(sec.tone ?? 'orquidea');
+                                    setSectionMessage(null);
+                                  }}
+                                  title="Editar globito"
+                                  aria-label={`Editar ${sec.label}`}
+                                  className="p-2 rounded-lg border border-[#D4BFEA] text-[#4B1D74] hover:bg-[#EFE6FA] cursor-pointer"
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleToggleSectionVisibility(sec)
+                                  }
+                                  title={
+                                    sec.active
+                                      ? 'Ocultar sección'
+                                      : 'Mostrar sección'
+                                  }
+                                  aria-label={
+                                    sec.active
+                                      ? `Ocultar ${sec.label}`
+                                      : `Mostrar ${sec.label}`
+                                  }
+                                  className="p-2 rounded-lg border border-[#D4BFEA] text-[#4B1D74] hover:bg-[#EFE6FA] cursor-pointer"
+                                >
+                                  {sec.active ? (
+                                    <Eye className="w-4 h-4" />
+                                  ) : (
+                                    <EyeOff className="w-4 h-4" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteSection(sec)}
+                                  title="Eliminar sección"
+                                  aria-label={`Eliminar ${sec.label}`}
+                                  className="p-2 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 cursor-pointer"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
                   </div>

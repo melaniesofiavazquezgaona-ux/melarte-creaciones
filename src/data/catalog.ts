@@ -1,6 +1,10 @@
 import remeraSoloPechoImg from '../assets/images/remera_solo_pecho_1795739794356.jpg';
 import remeraFrenteEspaldaImg from '../assets/images/remera_frente_espalda_1795739794323.jpg';
 import hoodieSoloPechoImg from '../assets/images/hoodie_solo_pecho_1795739795051.jpg';
+import hoodieFrenteEspaldaImg from '../assets/images/hoodie_frente_espalda_1795793024394.jpg';
+import ninoChicoPechoImg from '../assets/images/nino_chico_pecho_1795793022972.jpg';
+import ninoDisenoFrontalImg from '../assets/images/nino_diseno_frontal_1795793023047.jpg';
+import ninoFrenteEspaldaImg from '../assets/images/nino_frente_espalda_1795793024227.jpg';
 
 export type BaseCategoryId =
   | 'todas'
@@ -15,9 +19,31 @@ export type BaseCategoryId =
 
 export type CategoryId = string;
 
+export type CategoryIconId =
+  | 'combos'
+  | 'sparkles'
+  | 'heart'
+  | 'snowflake'
+  | 'shirt'
+  | 'gift'
+  | 'star'
+  | 'tag'
+  | 'palette'
+  | 'gem';
+
+export type CategoryToneId =
+  | 'lavanda'
+  | 'lila'
+  | 'orquidea'
+  | 'violeta'
+  | 'amatista'
+  | 'ciruela';
+
 export interface CategoryOption {
   id: CategoryId;
   label: string;
+  icon?: CategoryIconId;
+  tone?: CategoryToneId;
 }
 
 export interface ColorOption {
@@ -131,11 +157,14 @@ export function buildWhatsAppUrl(message: string): string {
 }
 
 export function getProductImages(
-  product: Pick<ProductItem, 'image' | 'images'>
+  product: Pick<ProductItem, 'image' | 'images'> & {
+    variants?: ProductVariant[];
+  }
 ): string[] {
   const seen = new Set<string>();
   const list: string[] = [];
-  for (const src of [product.image, ...(product.images ?? [])]) {
+  const variantImgs = product.variants?.map((v) => v.image) ?? [];
+  for (const src of [product.image, ...(product.images ?? []), ...variantImgs]) {
     const trimmed = src?.trim();
     if (trimmed && !seen.has(trimmed)) {
       seen.add(trimmed);
@@ -1491,12 +1520,12 @@ export const PRODUCTS: ProductItem[] = [
   // SUBLIMACIÓN
   {
     id: 'remera-personalizada',
-    name: 'Remera Personalizada (Adulto y Niño)',
+    name: 'Remera Personalizada (Adulto)',
     category: 'sublimacion',
-    subcategory: 'Indumentaria',
-    price: 50000,
-    priceNote: 'Desde 50.000 Gs.',
-    sizeInfo: 'P al XXXG · Body y 2 al 14',
+    subcategory: 'Indumentaria Adulto',
+    price: 70000,
+    priceNote: 'Desde 70.000 Gs.',
+    sizeInfo: 'P · M · G · XG · XXG · XXXG',
     sizeGroups: [
       {
         group: 'Adulto',
@@ -1509,21 +1538,8 @@ export const PRODUCTS: ProductItem[] = [
           { label: 'XXXG', priceDelta: 30000 },
         ],
       },
-      {
-        group: 'Niño / Bebé',
-        sizes: [
-          { label: 'Body', priceDelta: -20000 },
-          { label: 'Talle 2', priceDelta: -16000 },
-          { label: 'Talle 4', priceDelta: -14000 },
-          { label: 'Talle 6', priceDelta: -12000 },
-          { label: 'Talle 8', priceDelta: -10000 },
-          { label: 'Talle 10', priceDelta: -8000 },
-          { label: 'Talle 12', priceDelta: -6000 },
-          { label: 'Talle 14', priceDelta: -4000 },
-        ],
-      },
     ],
-    description: 'Remera de algodón peinado o sublimable en amplia variedad de colores para adulto, niño o body de bebé. El precio varía según el talle y el tamaño del diseño.',
+    description: 'Remera de algodón peinado o sublimable en amplia variedad de colores para adulto. El precio varía según el talle y el tamaño del diseño.',
     image: '/assets/catalog/p40_1_3730.jpg',
     images: [
       remeraSoloPechoImg,
@@ -1542,6 +1558,43 @@ export const PRODUCTS: ProductItem[] = [
     ],
     colorPalette: 'prenda',
     customPlaceholder: 'Ej: Diseño o frase deseada, ubicación (pecho/frente/espalda)',
+  },
+  {
+    id: 'remera-personalizada-nino',
+    name: 'Remera y Body Personalizado (Niño y Bebé)',
+    category: 'sublimacion',
+    subcategory: 'Indumentaria Infantil',
+    price: 50000,
+    priceNote: 'Desde 50.000 Gs.',
+    sizeInfo: 'Body · Talles 2, 4, 6, 10, 12 y 14',
+    sizeGroups: [
+      {
+        group: 'Niño / Bebé',
+        sizes: [
+          { label: 'Body', priceDelta: 0 },
+          { label: 'Talle 2', priceDelta: 5000 },
+          { label: 'Talle 4', priceDelta: 7000 },
+          { label: 'Talle 6', priceDelta: 10000 },
+          { label: 'Talle 10', priceDelta: 12000 },
+          { label: 'Talle 12', priceDelta: 15000 },
+          { label: 'Talle 14', priceDelta: 18000 },
+        ],
+      },
+    ],
+    description: 'Apartado exclusivo para niños y bebés: body y remeras personalizadas con diseño chico en el pecho, diseño frontal o frente chico y espalda grande.',
+    image: ninoDisenoFrontalImg,
+    images: [
+      ninoDisenoFrontalImg,
+      ninoChicoPechoImg,
+      ninoFrenteEspaldaImg,
+    ],
+    variants: [
+      { label: 'Chico en el pecho', price: 50000, image: ninoChicoPechoImg },
+      { label: 'Diseño frontal', price: 60000, image: ninoDisenoFrontalImg },
+      { label: 'Frente chico y espalda grande', price: 75000, image: ninoFrenteEspaldaImg },
+    ],
+    colorPalette: 'prenda',
+    customPlaceholder: 'Ej: Nombre del niño/a, temática o dibujo en frente/espalda',
   },
   {
     id: 'hoodie-personalizado',
@@ -1583,14 +1636,14 @@ export const PRODUCTS: ProductItem[] = [
       hoodieSoloPechoImg,
       '/assets/catalog/p41_4_3779.jpg',
       '/assets/catalog/p41_3_3776.jpg',
-      '/assets/catalog/p41_5_3782.jpg',
+      hoodieFrenteEspaldaImg,
     ],
     variants: [
       { label: 'Solo en el pecho (chico)', price: 145000, image: hoodieSoloPechoImg },
       { label: 'Diseño mediano', price: 165000, image: '/assets/catalog/p41_4_3779.jpg' },
       { label: 'Solo un lado (grande)', price: 185000, image: '/assets/catalog/p41_2_3773.jpg' },
       { label: 'Frente chico y espalda grande', price: 210000, image: '/assets/catalog/p41_3_3776.jpg' },
-      { label: 'Frente y espalda completo', price: 225000, image: '/assets/catalog/p41_5_3782.jpg' },
+      { label: 'Frente y espalda completo', price: 225000, image: hoodieFrenteEspaldaImg },
     ],
     colorPalette: 'prenda',
     customPlaceholder: 'Ej: Diseño deseado, ubicación (pecho/frente/espalda)',

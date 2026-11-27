@@ -354,16 +354,16 @@ export function ProductModal({
                 </div>
               )}
 
-              {/* Grouped Size Selector (Adulto + Niño/Bebé) */}
+              {/* Grouped Size Selector (Adulto + Niño/Bebé) with explicit price per talle */}
               {product.sizeGroups && product.sizeGroups.length > 0 && (
-                <div className="space-y-3">
+                <div className="space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold uppercase tracking-wider text-[#141118]">
-                      Elegir talle
+                      Elegir talle (precio por unidad)
                     </span>
                     {selectedSize && (
-                      <span className="text-xs font-semibold text-[#2F104B]">
-                        {selectedSize}
+                      <span className="text-xs font-semibold text-[#2F104B] tabular-nums">
+                        {selectedSize} · {formatGs(unitPrice)}
                       </span>
                     )}
                   </div>
@@ -372,28 +372,142 @@ export function ProductModal({
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5A5260]">
                         {grp.group}
                       </p>
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
                         {grp.sizes.map((size) => {
                           const isSelected = selectedSize === size.label;
+                          const sizePrice = Math.max(0, baseVariantPrice + size.priceDelta);
                           return (
                             <button
                               key={size.label}
                               type="button"
                               onClick={() => setSelectedSize(size.label)}
                               aria-pressed={isSelected}
-                              className={`px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                              className={`flex flex-col items-center justify-center px-2.5 py-2 rounded-xl border text-center transition-all cursor-pointer ${
                                 isSelected
                                   ? 'border-[#2F104B] bg-[#2F104B] text-white shadow-xs'
                                   : 'border-[#DFCFF0] bg-white text-[#1E0A33] hover:border-[#4B1D74] hover:bg-[#F5EEFC]'
                               }`}
                             >
-                              {size.label}
+                              <span className="text-xs font-bold leading-tight">
+                                {size.label}
+                              </span>
+                              <span
+                                className={`text-[10.5px] font-semibold tabular-nums mt-0.5 ${
+                                  isSelected ? 'text-[#E6D6F5]' : 'text-[#5A3582]'
+                                }`}
+                              >
+                                {formatGs(sizePrice)}
+                              </span>
                             </button>
                           );
                         })}
                       </div>
                     </div>
                   ))}
+
+                  {/* Full detailed matrix of ALL designs x ALL sizes */}
+                  <div className="rounded-xl border border-[#DFCFF0] bg-[#F8F3FE] p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#2F104B]">
+                        Lista completa de precios por talle y diseño
+                      </span>
+                      <span className="text-[10px] font-medium text-[#5A4B6C]">
+                        Toca cualquier precio para elegir
+                      </span>
+                    </div>
+                    {product.sizeGroups.map((grp) => {
+                      const rows =
+                        product.variants && product.variants.length > 0
+                          ? product.variants
+                          : [{ label: product.name, price: product.price }];
+                      return (
+                        <div key={`matrix-${grp.group}`} className="space-y-1">
+                          {product.sizeGroups && product.sizeGroups.length > 1 && (
+                            <p className="text-[11px] font-bold text-[#4B1D74]">
+                              {grp.group}
+                            </p>
+                          )}
+                          <div className="overflow-x-auto rounded-lg border border-[#DFCFF0] bg-white">
+                            <table className="w-full border-collapse text-[11px]">
+                              <thead>
+                                <tr className="bg-[#EFE5FA] text-[#2F104B]">
+                                  <th className="text-left font-bold px-2.5 py-1.5 border-b border-[#DFCFF0] whitespace-nowrap">
+                                    Diseño
+                                  </th>
+                                  {grp.sizes.map((s) => (
+                                    <th
+                                      key={s.label}
+                                      className="text-center font-bold px-2 py-1.5 border-b border-l border-[#DFCFF0] whitespace-nowrap"
+                                    >
+                                      {s.label}
+                                    </th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {rows.map((v, rIdx) => {
+                                  const isRowSelected =
+                                    product.variants && product.variants.length > 0
+                                      ? rIdx === selectedVariantIdx
+                                      : true;
+                                  return (
+                                    <tr
+                                      key={v.label}
+                                      className={
+                                        isRowSelected
+                                          ? 'bg-[#F3E9FC]/80'
+                                          : rIdx % 2 === 1
+                                            ? 'bg-[#FAF7FD]'
+                                            : 'bg-white'
+                                      }
+                                    >
+                                      <td className="px-2.5 py-1.5 font-semibold text-[#1E0A33] border-b border-[#EFE6FA] whitespace-nowrap">
+                                        {v.label}
+                                      </td>
+                                      {grp.sizes.map((s) => {
+                                        const cellPrice = Math.max(
+                                          0,
+                                          v.price + s.priceDelta
+                                        );
+                                        const isCellActive =
+                                          isRowSelected && selectedSize === s.label;
+                                        return (
+                                          <td
+                                            key={s.label}
+                                            className="p-0.5 border-b border-l border-[#EFE6FA] text-center"
+                                          >
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                if (
+                                                  product.variants &&
+                                                  product.variants.length > 0
+                                                ) {
+                                                  handleSelectVariant(rIdx);
+                                                }
+                                                setSelectedSize(s.label);
+                                              }}
+                                              className={`w-full px-1.5 py-1 rounded text-[10.5px] font-semibold tabular-nums whitespace-nowrap transition-colors cursor-pointer ${
+                                                isCellActive
+                                                  ? 'bg-[#2F104B] text-white'
+                                                  : 'text-[#2F104B] hover:bg-[#E7D5FA]'
+                                              }`}
+                                            >
+                                              {formatGs(cellPrice)}
+                                            </button>
+                                          </td>
+                                        );
+                                      })}
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 

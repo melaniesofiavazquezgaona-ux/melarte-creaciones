@@ -498,6 +498,48 @@ export function CatalogSection({
                           <p className="text-sm text-[#4B3D5C] line-clamp-2 leading-relaxed mb-3">
                             {product.description}
                           </p>
+
+                          {product.sizeGroups && product.sizeGroups.length > 0 && (
+                            <div className="rounded-xl bg-[#F8F3FE] border border-[#E5D7F5] px-3 py-2 space-y-1.5 mb-1">
+                              {product.sizeGroups.map((grp) => {
+                                const anchor =
+                                  product.variants?.[0]?.price ?? product.price;
+                                return (
+                                  <div key={grp.group} className="space-y-1">
+                                    <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#4B1D74]">
+                                      {grp.group} ({product.variants?.[0]?.label ?? 'Base'}):
+                                    </p>
+                                    <div className="flex flex-wrap gap-1">
+                                      {grp.sizes.map((s) => (
+                                        <span
+                                          key={s.label}
+                                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white border border-[#DFCFF0] text-[10.5px] font-medium text-[#1E0A33] tabular-nums"
+                                        >
+                                          <strong className="text-[#4B1D74]">
+                                            {s.label}:
+                                          </strong>
+                                          <span>
+                                            {formatGs(
+                                              Math.max(0, anchor + s.priceDelta)
+                                            )}
+                                          </span>
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                              {product.variants && product.variants.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => onSelectProduct(product)}
+                                  className="text-[11px] font-semibold text-[#4B1D74] hover:underline cursor-pointer"
+                                >
+                                  Ver precios completos de los {product.variants.length} diseños por talle →
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
 

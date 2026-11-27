@@ -30,6 +30,7 @@ import {
   Star,
   Link2,
   FolderPlus,
+  Download,
 } from 'lucide-react';
 import {
   CATEGORIES,
@@ -55,7 +56,10 @@ import {
   db,
   googleProvider,
   handleFirestoreError,
+  mergeCatalogProducts,
+  mergeCategories,
 } from '../firebase';
+import { generateCatalogPdf } from '../utils/catalogPdf';
 
 interface AdminPanelModalProps {
   isOpen: boolean;
@@ -220,6 +224,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
   const [sectionTone, setSectionTone] = useState<CategoryToneId>('orquidea');
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [sectionSaving, setSectionSaving] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [sectionMessage, setSectionMessage] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -850,6 +855,17 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
     }
   };
 
+  const handleDownloadAdminPdf = async () => {
+    setDownloadingPdf(true);
+    try {
+      const liveProducts = mergeCatalogProducts(PRODUCTS, cloudProducts);
+      const liveCategories = mergeCategories(CATEGORIES, cloudCategories);
+      await generateCatalogPdf(liveProducts, liveCategories);
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#141118]/70 backdrop-blur-xs"
@@ -884,6 +900,20 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {isAuthorizedAdmin && (
+              <button
+                type="button"
+                onClick={handleDownloadAdminPdf}
+                disabled={downloadingPdf}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#EFE5FA] hover:bg-white text-[#2F104B] text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {downloadingPdf ? 'Generando PDF...' : 'Descargar Catálogo PDF'}
+                </span>
+                <span className="sm:hidden">PDF</span>
+              </button>
+            )}
             {user && (
               <button
                 type="button"

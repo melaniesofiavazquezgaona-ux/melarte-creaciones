@@ -38,7 +38,10 @@ interface ContactFooterProps {
   onWhatsappSent?: (event?: React.MouseEvent<HTMLElement>) => void;
 }
 
-export function ContactFooter({ onOpenAdmin, onWhatsappSent }: ContactFooterProps) {
+export function ContactFooter({
+  onOpenAdmin,
+  onWhatsappSent,
+}: ContactFooterProps) {
   const waHref = buildWhatsAppUrl(
     'Hola MelArte Creaciones! Quisiera hacer un pedido o consultar precios.'
   );

@@ -104,6 +104,7 @@ export interface CloudProductDoc {
   variantImages?: string[];
   sizeDeltas?: Record<string, number>;
   active: boolean;
+  isUnavailable?: boolean;
   ownerUid: string;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -140,17 +141,76 @@ export function mergeCategories(
     : [...customActive, ...baseCategories];
 }
 
+const LEGACY_PLACEMENT_CUTOFF_SEC = 1796421600; // 2026-12-04T14:00:00-08:00
+
+function getUpdatedAtSeconds(updatedAt: unknown): number | null {
+  if (!updatedAt) return null;
+  if (typeof updatedAt === 'object') {
+    const obj = updatedAt as { seconds?: unknown; _seconds?: unknown };
+    if (typeof obj.seconds === 'number') return obj.seconds;
+    if (typeof obj._seconds === 'number') return obj._seconds;
+  }
+  return null;
+}
+
+export function normalizeCloudProduct(docItem: CloudProductDoc): CloudProductDoc {
+  const updatedSec = getUpdatedAtSeconds(docItem.updatedAt);
+  const isLegacyPlacement =
+    updatedSec !== null && updatedSec < LEGACY_PLACEMENT_CUTOFF_SEC;
+
+  if (!isLegacyPlacement) {
+    return docItem;
+  }
+
+  if (
+    docItem.id === 'llavero-de-piecito-de-resina-e8euv' &&
+    docItem.category === 'resina-acrilico' &&
+    !docItem.isWholesale
+  ) {
+    return {
+      ...docItem,
+      category: 'llaveros',
+      subcategory: 'Resina por mayor',
+      isWholesale: true,
+      minQty: Math.max(12, docItem.minQty ?? 12),
+      priceNote: docItem.priceNote?.trim()
+        ? docItem.priceNote
+        : 'c/u desde 12 u.',
+    };
+  }
+
+  if (docItem.id === 'cinta-razo-de-2-cm-de-ancho-p-metro-g1dnk') {
+    return {
+      ...docItem,
+      category: 'sublimacion',
+      subcategory:
+        !docItem.subcategory || docItem.subcategory === 'Personalizado'
+          ? 'Accesorios y papelería'
+          : docItem.subcategory,
+      isWholesale: false,
+      minQty: 1,
+      sizeInfo: docItem.sizeInfo?.trim() ? docItem.sizeInfo : '2 cm de ancho',
+      priceNote: docItem.priceNote?.trim()
+        ? docItem.priceNote
+        : '4.000 Gs. el metro',
+    };
+  }
+
+  return docItem;
+}
+
 export function mergeCatalogProducts(
   baseProducts: ProductItem[],
   cloudDocs: CloudProductDoc[]
 ): ProductItem[] {
+  const normalizedDocs = cloudDocs.map(normalizeCloudProduct);
   const cloudById = new Map<string, CloudProductDoc>();
-  cloudDocs.forEach((d) => cloudById.set(d.id, d));
+  normalizedDocs.forEach((d) => cloudById.set(d.id, d));
 
   const baseIds = new Set(baseProducts.map((p) => p.id));
 
   // New products added by owner (not in base catalog) shown first
-  const newCustomProducts: ProductItem[] = cloudDocs
+  const newCustomProducts: ProductItem[] = normalizedDocs
     .filter((d) => !baseIds.has(d.id) && d.active)
     .map((d) => ({
       id: d.id,
@@ -162,6 +222,7 @@ export function mergeCatalogProducts(
       minQty: d.minQty,
       isWholesale: d.isWholesale,
       isConsultPrice: d.isConsultPrice,
+      isUnavailable: Boolean(d.isUnavailable),
       sizeInfo: d.sizeInfo,
       description: d.description,
       image: d.image,
@@ -219,6 +280,10 @@ export function mergeCatalogProducts(
         minQty: override.minQty,
         isWholesale: override.isWholesale,
         isConsultPrice: override.isConsultPrice,
+        isUnavailable:
+          typeof override.isUnavailable === 'boolean'
+            ? override.isUnavailable
+            : Boolean(base.isUnavailable),
         sizeInfo: override.sizeInfo,
         description: override.description,
         image: override.image,

@@ -88,7 +88,7 @@ export function Hero({
             onClick={onExploreCatalog}
             className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 min-h-[48px] rounded-2xl bg-[#2F104B] text-[#FDFBF9] text-sm font-bold hover:bg-[#1E0A33] transition-colors whitespace-nowrap shrink-0 shadow-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2F104B]"
           >
-            <span>Explorar Apartados</span>
+            <span>Explorar Catálogo</span>
             <ArrowDown className="w-4 h-4" aria-hidden="true" />
           </button>
 

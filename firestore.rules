@@ -124,6 +124,7 @@ service cloud.firestore {
           'variantImages',
           'sizeDeltas',
           'active',
+          'isUnavailable',
           'ownerUid',
           'createdAt',
           'updatedAt'
@@ -151,6 +152,7 @@ service cloud.firestore {
         && (!('variantImages' in data) || isValidVariantImages(data.variantImages))
         && (!('sizeDeltas' in data) || isValidSizeDeltas(data.sizeDeltas))
         && data.active is bool
+        && (!('isUnavailable' in data) || data.isUnavailable is bool)
         && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
         && data.ownerUid == request.auth.uid
         && data.createdAt is timestamp
@@ -224,6 +226,7 @@ service cloud.firestore {
           'variantImages',
           'sizeDeltas',
           'active',
+          'isUnavailable',
           'updatedAt'
         ]);
 

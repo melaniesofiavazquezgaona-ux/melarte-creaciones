@@ -99,6 +99,10 @@
           "type": "boolean",
           "description": "Define si el producto es visible en el catálogo público."
         },
+        "isUnavailable": {
+          "type": "boolean",
+          "description": "Indica si el producto aparece temporalmente como no disponible con franja roja."
+        },
         "ownerUid": {
           "type": "string",
           "minLength": 1,

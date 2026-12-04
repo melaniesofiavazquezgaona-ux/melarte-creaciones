@@ -56,7 +56,7 @@ export function Header({ cartCount, onOpenCart, onSelectCategory }: HeaderProps)
             href="#catalogo"
             onClick={(e) => {
               e.preventDefault();
-              handleNavClick(null, 'catalogo');
+              handleNavClick('todas', 'catalogo');
             }}
             className="hover:text-[#4B1D74] transition-colors whitespace-nowrap shrink-0 py-1 border-b border-transparent hover:border-[#7242A6]"
           >
@@ -130,10 +130,10 @@ export function Header({ cartCount, onOpenCart, onSelectCategory }: HeaderProps)
         >
           <button
             type="button"
-            onClick={() => handleNavClick(null, 'catalogo')}
+            onClick={() => handleNavClick('todas', 'catalogo')}
             className="text-left px-3 py-2.5 rounded-lg text-sm font-medium text-[#141118] hover:bg-[#EFE5FA] hover:text-[#4B1D74]"
           >
-            Catálogo (Apartados)
+            Catálogo
           </button>
           <button
             type="button"

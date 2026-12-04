@@ -78,6 +78,7 @@ export interface ProductItem {
   minQty?: number;
   isWholesale?: boolean;
   isConsultPrice?: boolean;
+  isUnavailable?: boolean;
   sizeInfo?: string;
   sizeGroups?: SizeGroup[];
   description: string;
@@ -1793,6 +1794,7 @@ export const PRODUCTS: ProductItem[] = [
     category: 'sublimacion',
     subcategory: 'Accesorios',
     price: 70000,
+    isUnavailable: true,
     description: 'Funda protectora personalizada con tu foto o diseño. Disponible para iPhone, Samsung y Redmi/Xiaomi.',
     image: '/assets/catalog/p44_4_3923.jpg',
     colorPalette: 'general',

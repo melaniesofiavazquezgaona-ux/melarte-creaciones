@@ -29,7 +29,7 @@ const STORAGE_KEY = 'melarte_pedido_2026_v1';
 
 export default function App() {
   const [selectedCategory, setSelectedCategory] = useState<CategoryId | null>(
-    null
+    'todas'
   );
   const [activeProduct, setActiveProduct] = useState<ProductItem | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
@@ -129,7 +129,7 @@ export default function App() {
       selectedCategory !== 'todas' &&
       !mergedCategories.some((c) => c.id === selectedCategory)
     ) {
-      setSelectedCategory(null);
+      setSelectedCategory('todas');
     }
   }, [mergedCategories, selectedCategory]);
 
@@ -202,6 +202,7 @@ export default function App() {
   };
 
   const handleQuickAdd = (product: ProductItem) => {
+    if (product.isUnavailable) return;
     const firstVariant = product.variants?.[0];
     const firstSize = product.sizeGroups?.[0]?.sizes[0];
     const basePrice = firstVariant ? firstVariant.price : product.price;
@@ -273,7 +274,7 @@ export default function App() {
 
       <main className="flex-1">
         <Hero
-          onExploreCatalog={() => scrollToCatalog(null)}
+          onExploreCatalog={() => scrollToCatalog('todas')}
           onExploreWholesale={() => {
             const el = document.getElementById('mayoristas');
             if (el) el.scrollIntoView({ behavior: 'smooth' });

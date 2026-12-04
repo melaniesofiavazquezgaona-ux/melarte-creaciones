@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { CategoryIconId, CategoryId, CategoryToneId } from '../data/catalog';
 
-export interface GlobitoToneStyle {
+export interface CategoryToneStyle {
   id: CategoryToneId;
   label: string;
   swatchHex: string;
@@ -23,78 +23,66 @@ export interface GlobitoToneStyle {
   countClass: string;
 }
 
-export const CATEGORY_TONE_STYLES: Record<CategoryToneId, GlobitoToneStyle> = {
+export const CATEGORY_TONE_STYLES: Record<CategoryToneId, CategoryToneStyle> = {
   lavanda: {
     id: 'lavanda',
-    label: 'Lavanda Cristal',
+    label: 'Lavanda suave',
     swatchHex: '#F1E6FC',
-    cardClass: 'melarte-glass-globito melarte-glass-lavanda',
-    iconWrapClass:
-      'melarte-glass-icon bg-white/65 border-white/85 text-[#4B1D74]',
-    titleClass: 'text-[#1E0A33] drop-shadow-[0_1px_0_rgba(255,255,255,0.6)]',
+    cardClass: 'bg-[#F6EEFD] border-[#DFC9F5]',
+    iconWrapClass: 'bg-white border-[#DFC9F5] text-[#4B1D74]',
+    titleClass: 'text-[#1E0A33]',
     subtitleClass: 'text-[#4B2D6E]',
-    countClass:
-      'bg-white/75 text-[#3B1460] border border-white/90 shadow-xs',
+    countClass: 'bg-white text-[#3B1460] border border-[#DFC9F5]',
   },
   lila: {
     id: 'lila',
-    label: 'Lila Cristal',
+    label: 'Lila claro',
     swatchHex: '#E5CEF9',
-    cardClass: 'melarte-glass-globito melarte-glass-lila',
-    iconWrapClass:
-      'melarte-glass-icon bg-[#FAF5FF]/65 border-white/80 text-[#3B1460]',
-    titleClass: 'text-[#1A082C] drop-shadow-[0_1px_0_rgba(255,255,255,0.55)]',
+    cardClass: 'bg-[#EADCF8] border-[#D4B8F0]',
+    iconWrapClass: 'bg-white border-[#D4B8F0] text-[#3B1460]',
+    titleClass: 'text-[#1A082C]',
     subtitleClass: 'text-[#3F1F62]',
-    countClass:
-      'bg-white/75 text-[#2F104B] border border-white/85 shadow-xs',
+    countClass: 'bg-white text-[#2F104B] border border-[#D4B8F0]',
   },
   orquidea: {
     id: 'orquidea',
-    label: 'Orquídea Cristal',
+    label: 'Orquídea',
     swatchHex: '#D7B4F4',
-    cardClass: 'melarte-glass-globito melarte-glass-orquidea',
-    iconWrapClass:
-      'melarte-glass-icon bg-[#FAF2FF]/60 border-white/80 text-[#2F104B]',
-    titleClass: 'text-[#160626] drop-shadow-[0_1px_0_rgba(255,255,255,0.45)]',
+    cardClass: 'bg-[#DEC4F6] border-[#C59DEA]',
+    iconWrapClass: 'bg-[#FAF5FF] border-[#C59DEA] text-[#2F104B]',
+    titleClass: 'text-[#160626]',
     subtitleClass: 'text-[#31124F]',
-    countClass:
-      'bg-white/75 text-[#2F104B] border border-white/85 shadow-xs',
+    countClass: 'bg-white text-[#2F104B] border border-[#C59DEA]',
   },
   violeta: {
     id: 'violeta',
-    label: 'Violeta Cristal',
+    label: 'Violeta',
     swatchHex: '#7242A6',
-    cardClass: 'melarte-glass-globito melarte-glass-violeta',
-    iconWrapClass:
-      'melarte-glass-icon bg-[#8E58C8]/45 border-[#E8D2FF]/65 text-white',
-    titleClass: 'text-white drop-shadow-[0_1px_2px_rgba(26,8,48,0.45)]',
+    cardClass: 'bg-[#7242A6] border-[#5D2F8E]',
+    iconWrapClass: 'bg-[#5D2F8E] border-[#9C72C9] text-white',
+    titleClass: 'text-white',
     subtitleClass: 'text-[#F5EBFF]',
-    countClass:
-      'bg-[#2A0E46]/45 text-[#FAF5FF] border border-white/35 backdrop-blur-xs',
+    countClass: 'bg-[#4B1D74] text-[#FAF5FF] border border-[#9C72C9]',
   },
   amatista: {
     id: 'amatista',
-    label: 'Amatista Cristal',
+    label: 'Amatista',
     swatchHex: '#562583',
-    cardClass: 'melarte-glass-globito melarte-glass-amatista',
-    iconWrapClass:
-      'melarte-glass-icon bg-[#7942B3]/45 border-[#DFC4FA]/60 text-white',
-    titleClass: 'text-white drop-shadow-[0_1px_2px_rgba(20,6,36,0.5)]',
+    cardClass: 'bg-[#562583] border-[#441B6A]',
+    iconWrapClass: 'bg-[#441B6A] border-[#7F4FB3] text-white',
+    titleClass: 'text-white',
     subtitleClass: 'text-[#EFE4FC]',
-    countClass:
-      'bg-[#1E0A33]/50 text-[#FAF5FF] border border-white/30 backdrop-blur-xs',
+    countClass: 'bg-[#2F104B] text-[#FAF5FF] border border-[#7F4FB3]',
   },
   ciruela: {
     id: 'ciruela',
-    label: 'Ciruela Cristal',
+    label: 'Ciruela profundo',
     swatchHex: '#361456',
-    cardClass: 'melarte-glass-globito melarte-glass-ciruela',
-    iconWrapClass:
-      'melarte-glass-icon bg-[#632D9B]/50 border-[#D9BDF6]/55 text-white',
-    titleClass: 'text-white drop-shadow-[0_1px_2px_rgba(16,4,30,0.55)]',
+    cardClass: 'bg-[#361456] border-[#260C3F]',
+    iconWrapClass: 'bg-[#260C3F] border-[#6B3C9E] text-white',
+    titleClass: 'text-white',
     subtitleClass: 'text-[#EADCF8]',
-    countClass:
-      'bg-white/15 text-white border border-white/30 backdrop-blur-xs',
+    countClass: 'bg-[#230B3B] text-white border border-[#6B3C9E]',
   },
 };
 
@@ -123,7 +111,7 @@ export function getCategoryToneStyle(
   categoryId: CategoryId,
   index: number,
   customTone?: CategoryToneId
-): GlobitoToneStyle {
+): CategoryToneStyle {
   if (customTone && CATEGORY_TONE_STYLES[customTone]) {
     return CATEGORY_TONE_STYLES[customTone];
   }

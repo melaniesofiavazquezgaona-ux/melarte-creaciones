@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Search,
   ArrowRight,
-  ArrowLeft,
   MessageCircle,
   Plus,
   Sparkles,
@@ -19,11 +18,7 @@ import {
   formatGs,
   getProductImages,
 } from '../data/catalog';
-import {
-  getCategorySubtitle,
-  getCategoryToneStyle,
-  renderCategoryIcon,
-} from './CategoryGlobitoMeta';
+import { renderCategoryIcon } from './CategoryGlobitoMeta';
 import { CraftBackdropDoodles } from './CraftBackdropDoodles';
 
 interface CatalogSectionProps {
@@ -73,13 +68,6 @@ export function CatalogSection({
     [categories, retailProducts, baseCategoryIds]
   );
 
-  // Ordered for the Globitos landing board: individual sections + custom sections first, then "Todo el Catálogo"
-  const globitoCategories = useMemo(() => {
-    const specific = retailCategories.filter((c) => c.id !== 'todas');
-    const allCat = retailCategories.find((c) => c.id === 'todas');
-    return allCat ? [...specific, allCat] : specific;
-  }, [retailCategories]);
-
   const categoryCounts = useMemo(() => {
     const map = new Map<string, number>();
     map.set('todas', retailProducts.length);
@@ -89,32 +77,26 @@ export function CatalogSection({
     return map;
   }, [retailProducts]);
 
+  const effectiveCategory = selectedCategory ?? 'todas';
+
   useEffect(() => {
     if (
-      selectedCategory !== null &&
-      selectedCategory !== 'todas' &&
-      !retailCategories.some((c) => c.id === selectedCategory)
+      effectiveCategory !== 'todas' &&
+      !retailCategories.some((c) => c.id === effectiveCategory)
     ) {
-      onSelectCategory(null);
+      onSelectCategory('todas');
     }
-  }, [retailCategories, selectedCategory, onSelectCategory]);
-
-  const isGlobitosLanding =
-    selectedCategory === null && searchQuery.trim() === '';
+  }, [retailCategories, effectiveCategory, onSelectCategory]);
 
   const activeCategoryObj = useMemo(
-    () => retailCategories.find((c) => c.id === selectedCategory) ?? null,
-    [retailCategories, selectedCategory]
+    () => retailCategories.find((c) => c.id === effectiveCategory) ?? null,
+    [retailCategories, effectiveCategory]
   );
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return retailProducts.filter((p) => {
-      if (
-        selectedCategory !== null &&
-        selectedCategory !== 'todas' &&
-        p.category !== selectedCategory
-      ) {
+      if (effectiveCategory !== 'todas' && p.category !== effectiveCategory) {
         return false;
       }
       if (q) {
@@ -123,7 +105,7 @@ export function CatalogSection({
       }
       return true;
     });
-  }, [retailProducts, selectedCategory, searchQuery]);
+  }, [retailProducts, effectiveCategory, searchQuery]);
 
   const handleQuickAddClick = (product: ProductItem) => {
     onQuickAdd(product);
@@ -147,18 +129,16 @@ export function CatalogSection({
               Pedidos al por menor · Por unidad
             </p>
             <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#1E0A33] text-balance">
-              {isGlobitosLanding
-                ? 'Elige un apartado para descubrir'
-                : activeCategoryObj
-                  ? activeCategoryObj.label
-                  : 'Resultados de búsqueda'}
+              {searchQuery.trim()
+                ? 'Resultados de búsqueda'
+                : activeCategoryObj?.label ?? 'Catálogo por unidad'}
             </h2>
           </div>
 
           <p className="text-sm text-[#4B3D5C] max-w-md">
-            {isGlobitosLanding
-              ? 'Toca cualquiera de los globitos por categoría para ver sus diseños, precios, talles y personalizar tu pedido.'
-              : 'Selecciona cualquier producto por unidad para elegir colores, talles, dijes o agregar tu dedicatoria antes de enviarlo por WhatsApp.'}
+            Selecciona una categoría o toca cualquier producto para elegir
+            colores, talles, dijes o agregar tu dedicatoria antes de enviarlo por
+            WhatsApp.
           </p>
         </div>
 
@@ -190,20 +170,6 @@ export function CatalogSection({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {!isGlobitosLanding && (
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectCategory(null);
-                  setSearchQuery('');
-                }}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-2xl border border-[#C9A7EB] bg-[#EFE5FA] text-[#2F104B] text-xs sm:text-sm font-semibold hover:bg-[#E1CCF8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                <span>Volver a los apartados</span>
-              </button>
-            )}
-
             {onGoToWholesale && (
               <button
                 type="button"
@@ -217,147 +183,108 @@ export function CatalogSection({
           </div>
         </div>
 
-        {/* VIEW 1: Interactive Circular Lilac Globitos Grid (Default View) */}
-        {isGlobitosLanding ? (
-          <div
-            aria-label="Apartados del catálogo"
-            className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-7 pt-3"
-          >
-            {globitoCategories.map((cat, idx) => {
-              const tone = getCategoryToneStyle(cat.id, idx, cat.tone);
-              const count = categoryCounts.get(cat.id) ?? 0;
-
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => onSelectCategory(cat.id)}
-                  className={`group w-full max-w-[238px] aspect-square rounded-full mx-auto p-5 sm:p-6 text-center flex flex-col items-center justify-center transition-all duration-200 hover:-translate-y-1.5 hover:scale-[1.02] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2F104B] ${tone.cardClass}`}
+        {/* Clean Category Switcher Tabs with Craft Icons */}
+        <div
+          role="tablist"
+          aria-label="Categorías del catálogo"
+          className="flex flex-wrap items-center gap-2 pb-5 mb-6 border-b border-[#DFCFF0]"
+        >
+          {retailCategories.map((cat) => {
+            const active = effectiveCategory === cat.id;
+            const count = categoryCounts.get(cat.id) ?? 0;
+            return (
+              <button
+                key={cat.id}
+                role="tab"
+                aria-selected={active}
+                type="button"
+                onClick={() => onSelectCategory(cat.id)}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-xl border text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2F104B] ${
+                  active
+                    ? 'bg-[#2F104B] border-[#2F104B] text-[#FDFBF9] shadow-xs'
+                    : 'bg-white/90 border-[#D9C4F0] text-[#2F104B] hover:bg-[#EADCF8] hover:border-[#9C72C9]'
+                }`}
+              >
+                {renderCategoryIcon(cat.id, cat.icon, 'w-4 h-4 shrink-0')}
+                <span>{cat.label}</span>
+                <span
+                  className={`text-[11px] tabular-nums ${
+                    active ? 'text-[#DFC4FA]' : 'text-[#7242A6]'
+                  }`}
                 >
-                  <span
-                    className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center shrink-0 mb-2.5 transition-transform duration-200 group-hover:scale-110 ${tone.iconWrapClass}`}
-                  >
-                    {renderCategoryIcon(cat.id, cat.icon, 'w-6 h-6 sm:w-7 sm:h-7')}
-                  </span>
+                  ({count})
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-                  <h3
-                    className={`font-serif text-lg sm:text-[22px] font-bold leading-tight text-balance max-w-[175px] ${tone.titleClass}`}
-                  >
-                    {cat.label}
-                  </h3>
-
-                  <p
-                    className={`hidden sm:block text-[11px] leading-snug max-w-[165px] mt-1 line-clamp-2 ${tone.subtitleClass}`}
-                  >
-                    {getCategorySubtitle(cat.id)}
-                  </p>
-
-                  <span
-                    className={`mt-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums whitespace-nowrap ${tone.countClass}`}
-                  >
-                    {count === 0
-                      ? 'Nueva sección'
-                      : `${count} ${count === 1 ? 'creación' : 'creaciones'}`}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          /* VIEW 2: Active Category Mini-Globito Switcher + Products Grid */
-          <>
-            {/* Mini Globito Quick Switcher */}
-            <div
-              role="tablist"
-              aria-label="Cambiar de apartado"
-              className="flex items-center gap-2 overflow-x-auto pb-4 mb-6 border-b border-[#DFCFF0] scrollbar-thin"
+        {/* Results Count */}
+        <div className="flex items-center justify-between mb-6 text-xs sm:text-sm text-[#5A5260]">
+          <p className="tabular-nums">
+            Mostrando{' '}
+            <strong className="text-[#141118]">
+              {filteredProducts.length}
+            </strong>{' '}
+            {filteredProducts.length === 1 ? 'producto' : 'productos'} por
+            unidad
+          </p>
+          {(effectiveCategory !== 'todas' || searchQuery.trim() !== '') && (
+            <button
+              type="button"
+              onClick={() => {
+                onSelectCategory('todas');
+                setSearchQuery('');
+              }}
+              className="text-[#4B1D74] font-semibold hover:underline cursor-pointer"
             >
-              {retailCategories.map((cat) => {
-                const active = selectedCategory === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    role="tab"
-                    aria-selected={active}
-                    type="button"
-                    onClick={() => onSelectCategory(cat.id)}
-                    className={`inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-2xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2F104B] ${
-                      active
-                        ? 'bg-[#2F104B] text-[#FDFBF9] shadow-xs'
-                        : 'bg-[#EADCF8] text-[#2F104B] hover:bg-[#DEC9F2] hover:text-[#1E0A33]'
-                    }`}
-                  >
-                    {renderCategoryIcon(cat.id, cat.icon, 'w-4 h-4 shrink-0')}
-                    <span>{cat.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+              Ver todo el catálogo
+            </button>
+          )}
+        </div>
 
-            {/* Results Count */}
-            <div className="flex items-center justify-between mb-6 text-xs sm:text-sm text-[#5A5260]">
-              <p className="tabular-nums">
-                Mostrando{' '}
-                <strong className="text-[#141118]">
-                  {filteredProducts.length}
-                </strong>{' '}
-                {filteredProducts.length === 1 ? 'producto' : 'productos'} por
-                unidad
-              </p>
+        {/* Empty State */}
+        {filteredProducts.length === 0 ? (
+          <div className="py-16 px-6 text-center rounded-3xl border border-[#DFCFF0] bg-[#F5EEFC]/70">
+            <p className="font-serif text-2xl font-semibold text-[#141118] mb-2">
+              {searchQuery
+                ? 'No encontramos productos con esa búsqueda'
+                : 'Este apartado aún está listo para recibir creaciones'}
+            </p>
+            <p className="text-sm text-[#5A5260] max-w-md mx-auto mb-6">
+              {searchQuery
+                ? 'Si buscas un diseño especial o personalizado que no ves aquí, podemos cotizarlo directamente por WhatsApp.'
+                : 'Puedes agregar productos nuevos a este apartado desde tu Panel Privado o consultar por WhatsApp.'}
+            </p>
+            <div className="flex flex-wrap justify-center gap-3">
               <button
                 type="button"
                 onClick={() => {
-                  onSelectCategory(null);
+                  onSelectCategory('todas');
                   setSearchQuery('');
                 }}
-                className="text-[#4B1D74] font-medium hover:underline cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-[#2F104B] text-white text-sm font-medium hover:bg-[#4B1D74] transition-colors cursor-pointer"
               >
-                Ver todos los globitos
+                Ver todo el catálogo
               </button>
+              <a
+                href={buildWhatsAppUrl(
+                  `Hola MelArte! Quiero consultar por un pedido personalizado de: ${
+                    searchQuery || activeCategoryObj?.label || 'catálogo'
+                  }`
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => onWhatsappSent?.(e)}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#4B1D74] text-[#4B1D74] text-sm font-medium hover:bg-[#EFE5FA] transition-colors"
+              >
+                <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                <span>Consultar por WhatsApp</span>
+              </a>
             </div>
-
-            {/* Empty State */}
-            {filteredProducts.length === 0 ? (
-              <div className="py-16 px-6 text-center rounded-3xl border border-[#DFCFF0] bg-[#F5EEFC]/70">
-                <p className="font-serif text-2xl font-semibold text-[#141118] mb-2">
-                  {searchQuery
-                    ? 'No encontramos productos con esa búsqueda'
-                    : 'Este apartado aún está listo para recibir creaciones'}
-                </p>
-                <p className="text-sm text-[#5A5260] max-w-md mx-auto mb-6">
-                  {searchQuery
-                    ? 'Si buscas un diseño especial o personalizado que no ves aquí, podemos cotizarlo directamente por WhatsApp.'
-                    : 'Puedes agregar productos nuevos a este apartado desde tu Panel Privado o consultar por WhatsApp.'}
-                </p>
-                <div className="flex flex-wrap justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectCategory(null);
-                      setSearchQuery('');
-                    }}
-                    className="px-5 py-2.5 rounded-xl bg-[#2F104B] text-white text-sm font-medium hover:bg-[#4B1D74] transition-colors cursor-pointer"
-                  >
-                    Volver a los apartados
-                  </button>
-                  <a
-                    href={buildWhatsAppUrl(
-                      `Hola MelArte! Quiero consultar por un pedido personalizado de: ${
-                        searchQuery || activeCategoryObj?.label || 'catálogo'
-                      }`
-                    )}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => onWhatsappSent?.(e)}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#4B1D74] text-[#4B1D74] text-sm font-medium hover:bg-[#EFE5FA] transition-colors"
-                  >
-                    <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                    <span>Consultar por WhatsApp</span>
-                  </a>
-                </div>
-              </div>
-            ) : (
-              /* 3-Column Uniform Product Grid */
+          </div>
+        ) : (
+          /* 3-Column Uniform Product Grid */
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7">
                 {filteredProducts.map((product) => {
                   const isAdded = addedId === product.id;
@@ -401,21 +328,36 @@ export function CatalogSection({
                                 </span>
                               </div>
                             ) : (
-                              <img
-                                src={activeImgSrc}
-                                alt={product.name}
-                                loading="lazy"
-                                referrerPolicy="no-referrer"
-                                onError={() =>
-                                  setBrokenImages((prev) => ({
-                                    ...prev,
-                                    [`${product.id}:${activeImgSrc}`]: true,
-                                  }))
-                                }
-                                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                              />
+                                <img
+                                  src={activeImgSrc}
+                                  alt={product.name}
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                  onError={() =>
+                                    setBrokenImages((prev) => ({
+                                      ...prev,
+                                      [`${product.id}:${activeImgSrc}`]: true,
+                                    }))
+                                  }
+                                  className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03] ${
+                                    product.isUnavailable
+                                      ? 'opacity-70 grayscale-[35%]'
+                                      : ''
+                                  }`}
+                                />
+                              )}
+                            </button>
+
+                            {product.isUnavailable && (
+                              <div
+                                aria-hidden="true"
+                                className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[22deg] w-[145%] bg-[#DC2626]/95 border-y-2 border-white/85 py-1.5 shadow-lg text-center z-10"
+                              >
+                                <span className="block text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.2em] text-white drop-shadow-xs">
+                                  No disponible
+                                </span>
+                              </div>
                             )}
-                          </button>
 
                           {gallery.length > 1 && (
                             <>
@@ -544,8 +486,14 @@ export function CatalogSection({
                       </div>
 
                       <div className="px-5 pb-5 pt-2 flex flex-col gap-3">
-                        <div className="flex items-baseline justify-between border-t border-[#EFE6FA] pt-3">
-                          <span className="text-base font-bold text-[#1E0A33] tabular-nums">
+                        <div className="flex items-baseline justify-between gap-2 border-t border-[#EFE6FA] pt-3">
+                          <span
+                            className={`text-base font-bold tabular-nums ${
+                              product.isUnavailable
+                                ? 'text-[#7B6E8A] line-through'
+                                : 'text-[#1E0A33]'
+                            }`}
+                          >
                             {product.isConsultPrice
                               ? 'Precio a consultar'
                               : product.priceNote &&
@@ -555,58 +503,72 @@ export function CatalogSection({
                                   : `${formatGs(product.price)} ${product.priceNote}`
                                 : formatGs(product.price)}
                           </span>
-                          {!product.variants &&
+                          {product.isUnavailable ? (
+                            <span className="text-[11px] font-bold text-[#B91C1C] shrink-0">
+                              (No disponible)
+                            </span>
+                          ) : (
+                            !product.variants &&
                             !product.isWholesale &&
                             product.priceNote && (
                               <span className="text-xs text-[#5A4B6C]">
                                 {product.priceNote}
                               </span>
-                            )}
+                            )
+                          )}
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        {product.isUnavailable ? (
                           <button
                             type="button"
-                            onClick={() => onSelectProduct(product)}
-                            className="flex-1 inline-flex items-center justify-center px-3.5 py-2.5 min-h-[42px] rounded-xl bg-[#4B1D74] text-white text-xs sm:text-sm font-semibold hover:bg-[#2F104B] transition-colors whitespace-nowrap cursor-pointer"
+                            disabled
+                            className="w-full inline-flex items-center justify-center px-3.5 py-2.5 min-h-[42px] rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B] text-xs sm:text-sm font-semibold cursor-not-allowed"
                           >
-                            Personalizar
+                            (No disponible)
                           </button>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => onSelectProduct(product)}
+                              className="flex-1 inline-flex items-center justify-center px-3.5 py-2.5 min-h-[42px] rounded-xl bg-[#4B1D74] text-white text-xs sm:text-sm font-semibold hover:bg-[#2F104B] transition-colors whitespace-nowrap cursor-pointer"
+                            >
+                              Personalizar
+                            </button>
 
-                          <button
-                            type="button"
-                            onClick={() => handleQuickAddClick(product)}
-                            aria-label={`Agregar ${product.name} al pedido`}
-                            className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                              isAdded
-                                ? 'bg-[#141118] text-white'
-                                : 'bg-[#240B3B] text-white hover:bg-[#160626]'
-                            }`}
-                          >
-                            <Plus className="w-4 h-4" aria-hidden="true" />
-                            <span>{isAdded ? 'Agregado' : 'Agregar'}</span>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => handleQuickAddClick(product)}
+                              aria-label={`Agregar ${product.name} al pedido`}
+                              className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                                isAdded
+                                  ? 'bg-[#141118] text-white'
+                                  : 'bg-[#240B3B] text-white hover:bg-[#160626]'
+                              }`}
+                            >
+                              <Plus className="w-4 h-4" aria-hidden="true" />
+                              <span>{isAdded ? 'Agregado' : 'Agregar'}</span>
+                            </button>
 
-                          <a
-                            href={whatsappDirect}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => onWhatsappSent?.(e)}
-                            aria-label={`Consultar ${product.name} por WhatsApp`}
-                            title="Pedir directo por WhatsApp"
-                            className="inline-flex items-center justify-center w-[42px] h-[42px] rounded-xl border border-[#C9A7EB] text-[#2F104B] hover:border-[#2F104B] hover:bg-[#2F104B] hover:text-white transition-colors shrink-0"
-                          >
-                            <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                          </a>
-                        </div>
+                            <a
+                              href={whatsappDirect}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => onWhatsappSent?.(e)}
+                              aria-label={`Consultar ${product.name} por WhatsApp`}
+                              title="Pedir directo por WhatsApp"
+                              className="inline-flex items-center justify-center w-[42px] h-[42px] rounded-xl border border-[#C9A7EB] text-[#2F104B] hover:border-[#2F104B] hover:bg-[#2F104B] hover:text-white transition-colors shrink-0"
+                            >
+                              <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                            </a>
+                          </div>
+                        )}
                       </div>
                     </article>
                   );
                 })}
               </div>
             )}
-          </>
-        )}
       </div>
     </section>
   );

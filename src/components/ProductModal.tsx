@@ -187,9 +187,22 @@ export function ProductModal({
                 <img
                   src={currentImg}
                   alt={`${product.name} - foto ${safeImgIdx + 1}`}
-                  className="w-full h-full object-cover"
+                  className={`w-full h-full object-cover ${
+                    product.isUnavailable ? 'opacity-70 grayscale-[35%]' : ''
+                  }`}
                   referrerPolicy="no-referrer"
                 />
+
+                {product.isUnavailable && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[22deg] w-[145%] bg-[#DC2626]/95 border-y-2 border-white/85 py-2 shadow-lg text-center z-10"
+                  >
+                    <span className="block text-xs sm:text-sm font-extrabold uppercase tracking-[0.22em] text-white drop-shadow-xs">
+                      No disponible
+                    </span>
+                  </div>
+                )}
 
                 {gallery.length > 1 && (
                   <>
@@ -293,11 +306,29 @@ export function ProductModal({
                 >
                   {product.name}
                 </h3>
-                <p className="text-xl font-bold text-[#141118] tabular-nums">
-                  {product.isConsultPrice
-                    ? 'Precio a consultar'
-                    : `${formatGs(unitPrice)} ${product.isWholesale ? 'c/u' : ''}`}
-                </p>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <p
+                    className={`text-xl font-bold tabular-nums ${
+                      product.isUnavailable
+                        ? 'text-[#7B6E8A] line-through'
+                        : 'text-[#141118]'
+                    }`}
+                  >
+                    {product.isConsultPrice
+                      ? 'Precio a consultar'
+                      : `${formatGs(unitPrice)} ${product.isWholesale ? 'c/u' : ''}`}
+                  </p>
+                  {product.isUnavailable && (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#FEE2E2] border border-[#FCA5A5] text-xs font-bold text-[#991B1B]">
+                      (No disponible)
+                    </span>
+                  )}
+                </div>
+                {product.isUnavailable && (
+                  <p className="mt-2 rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-2 text-xs font-semibold text-[#991B1B]">
+                    Este producto se encuentra temporalmente sin stock / (no disponible).
+                  </p>
+                )}
                 <p className="text-sm text-[#5A5260] mt-2 leading-relaxed">
                   {product.description}
                 </p>
@@ -723,28 +754,40 @@ export function ProductModal({
 
             {/* Primary Actions */}
             <div className="pt-1 space-y-2.5">
-              <button
-                type="button"
-                onClick={handleAdd}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] rounded-xl bg-[#2F104B] text-white text-sm font-semibold hover:bg-[#1E0A33] transition-colors cursor-pointer"
-              >
-                <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-                <span>
-                  Agregar al Pedido
-                  {!product.isConsultPrice && ` · ${formatGs(total)}`}
-                </span>
-              </button>
+              {product.isUnavailable ? (
+                <button
+                  type="button"
+                  disabled
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B] text-sm font-semibold cursor-not-allowed"
+                >
+                  Producto temporalmente (no disponible)
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleAdd}
+                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] rounded-xl bg-[#2F104B] text-white text-sm font-semibold hover:bg-[#1E0A33] transition-colors cursor-pointer"
+                  >
+                    <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+                    <span>
+                      Agregar al Pedido
+                      {!product.isConsultPrice && ` · ${formatGs(total)}`}
+                    </span>
+                  </button>
 
-              <a
-                href={whatsappDirectUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => onWhatsappSent?.(e)}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-xl bg-[#141118] text-white text-sm font-medium hover:bg-[#2B2533] transition-colors"
-              >
-                <MessageCircle className="w-4 h-4 text-[#C8AEE8]" aria-hidden="true" />
-                <span>Pedir este artículo directo por WhatsApp</span>
-              </a>
+                  <a
+                    href={whatsappDirectUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => onWhatsappSent?.(e)}
+                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-xl bg-[#141118] text-white text-sm font-medium hover:bg-[#2B2533] transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4 text-[#C8AEE8]" aria-hidden="true" />
+                    <span>Pedir este artículo directo por WhatsApp</span>
+                  </a>
+                </>
+              )}
             </div>
           </div>
         </div>

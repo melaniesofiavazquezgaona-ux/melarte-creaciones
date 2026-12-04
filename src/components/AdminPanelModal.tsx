@@ -31,6 +31,7 @@ import {
   Link2,
   FolderPlus,
   Download,
+  Ban,
 } from 'lucide-react';
 import {
   CATEGORIES,
@@ -58,6 +59,7 @@ import {
   handleFirestoreError,
   mergeCatalogProducts,
   mergeCategories,
+  normalizeCloudProduct,
 } from '../firebase';
 import { generateCatalogPdf } from '../utils/catalogPdf';
 
@@ -99,6 +101,7 @@ interface ProductFormState {
   variantEdits: VariantEditRow[];
   sizeEdits: SizeEditRow[];
   active: boolean;
+  isUnavailable: boolean;
 }
 
 const MAX_PRODUCT_PHOTOS = 6;
@@ -123,6 +126,7 @@ const EMPTY_FORM: ProductFormState = {
   variantEdits: [],
   sizeEdits: [],
   active: true,
+  isUnavailable: false,
 };
 
 function slugifyId(text: string): string {
@@ -250,7 +254,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
       (snapshot) => {
         const docs: CloudProductDoc[] = [];
         snapshot.forEach((docSnap) => {
-          docs.push(docSnap.data() as CloudProductDoc);
+          docs.push(normalizeCloudProduct(docSnap.data() as CloudProductDoc));
         });
         setCloudProducts(docs);
       },
@@ -508,6 +512,10 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
       variantEdits,
       sizeEdits,
       active: 'active' in p ? p.active : true,
+      isUnavailable:
+        'isUnavailable' in p && typeof p.isUnavailable === 'boolean'
+          ? p.isUnavailable
+          : Boolean(baseDef?.isUnavailable),
     });
     setFormMessage(null);
   };
@@ -655,6 +663,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
           customPlaceholder: form.customPlaceholder.trim().slice(0, 200),
           ...optionalPricingFields,
           active: form.active,
+          isUnavailable: form.isUnavailable,
           updatedAt: serverTimestamp(),
         });
       } else {
@@ -676,6 +685,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
           customPlaceholder: form.customPlaceholder.trim().slice(0, 200),
           ...optionalPricingFields,
           active: form.active,
+          isUnavailable: form.isUnavailable,
           ownerUid: user.uid,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -731,10 +741,59 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
           colorPalette: base.colorPalette ?? 'general',
           customPlaceholder: (base.customPlaceholder ?? '').slice(0, 200),
           active: nextActive,
+          isUnavailable: Boolean(base.isUnavailable),
           ownerUid: user.uid,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `products/${base.id}`);
+    }
+  };
+
+  const handleToggleBaseAvailability = async (base: ProductItem) => {
+    if (!user || !isAuthorizedAdmin) return;
+    const existingCloud = cloudById.get(base.id);
+    const currentUnavailable =
+      typeof existingCloud?.isUnavailable === 'boolean'
+        ? existingCloud.isUnavailable
+        : Boolean(base.isUnavailable);
+    const nextUnavailable = !currentUnavailable;
+    const docRef = doc(db, 'products', base.id);
+
+    try {
+      if (existingCloud) {
+        await updateDoc(docRef, {
+          isUnavailable: nextUnavailable,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(docRef, {
+          id: base.id,
+          name: base.name.slice(0, 140),
+          category: base.category,
+          subcategory: base.subcategory.slice(0, 80),
+          price: base.price,
+          priceNote: (base.priceNote ?? '').slice(0, 60),
+          minQty: base.minQty ?? 1,
+          isWholesale: Boolean(base.isWholesale),
+          isConsultPrice: Boolean(base.isConsultPrice),
+          sizeInfo: (base.sizeInfo ?? '').slice(0, 80),
+          description: base.description.slice(0, 600),
+          image: base.image,
+          images: getProductImages(base).slice(0, MAX_PRODUCT_PHOTOS),
+          colorPalette: base.colorPalette ?? 'general',
+          customPlaceholder: (base.customPlaceholder ?? '').slice(0, 200),
+          active: true,
+          isUnavailable: nextUnavailable,
+          ownerUid: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      if (form.editingId === base.id) {
+        setForm((prev) => ({ ...prev, isUnavailable: nextUnavailable }));
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `products/${base.id}`);
@@ -748,6 +807,22 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
         active: !item.active,
         updatedAt: serverTimestamp(),
       });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `products/${item.id}`);
+    }
+  };
+
+  const handleToggleCloudAvailability = async (item: CloudProductDoc) => {
+    if (!isAuthorizedAdmin) return;
+    const nextUnavailable = !Boolean(item.isUnavailable);
+    try {
+      await updateDoc(doc(db, 'products', item.id), {
+        isUnavailable: nextUnavailable,
+        updatedAt: serverTimestamp(),
+      });
+      if (form.editingId === item.id) {
+        setForm((prev) => ({ ...prev, isUnavailable: nextUnavailable }));
+      }
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `products/${item.id}`);
     }
@@ -790,7 +865,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
         });
         setSectionMessage({
           type: 'success',
-          text: `Globito "${label}" actualizado.`,
+          text: `Sección "${label}" actualizada.`,
         });
       } else {
         const newId = slugifyId(label).slice(0, 58);
@@ -809,7 +884,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
         setForm((prev) => ({ ...prev, category: safeId }));
         setSectionMessage({
           type: 'success',
-          text: `Globito "${label}" creado en tu catálogo y listo para recibir productos.`,
+          text: `Sección "${label}" creada en tu catálogo y lista para recibir productos.`,
         });
       }
       setSectionLabelInput('');
@@ -1336,7 +1411,30 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                     />
                     <span>Visible en tienda</span>
                   </label>
+
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#991B1B] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.isUnavailable}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          isUnavailable: e.target.checked,
+                        }))
+                      }
+                      className="accent-red-600 w-4 h-4"
+                    />
+                    <span>No disponible (franja roja)</span>
+                  </label>
                 </div>
+
+                {form.isUnavailable && (
+                  <p className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-2 text-[11px] font-medium text-[#991B1B]">
+                    El producto seguirá visible en la tienda y en el PDF con una
+                    franja roja en diagonal de <strong>NO DISPONIBLE</strong> y
+                    sin botón de compra hasta que lo habilites de nuevo.
+                  </p>
+                )}
 
                 {form.isWholesale && (
                   <div className="grid grid-cols-2 gap-3">
@@ -1607,12 +1705,12 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                         <div>
                           <h4 className="font-serif text-xl font-semibold text-[#1E0A33]">
                             {editingSectionId
-                              ? 'Editar globito / apartado'
-                              : 'Crear nuevo globito o apartado'}
+                              ? 'Editar apartado'
+                              : 'Crear nuevo apartado'}
                           </h4>
                           <p className="text-xs text-[#5A4B6C]">
                             Crea apartados propios como «Combos», «Navidad»,
-                            «Día de la Amistad» y elige su ícono y tono lila.
+                            «Día de la Amistad» y elige su ícono.
                           </p>
                         </div>
                         {editingSectionId && (
@@ -1704,7 +1802,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                               ? 'Guardando...'
                               : editingSectionId
                                 ? 'Guardar cambios'
-                                : 'Crear globito'}
+                                : 'Crear apartado'}
                           </span>
                         </button>
                       </div>
@@ -1712,7 +1810,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                       {/* Icon Picker */}
                       <div>
                         <span className="block text-[11px] font-semibold text-[#1E0A33] mb-1.5">
-                          Ícono del globito
+                          Ícono de la sección
                         </span>
                         <div className="flex flex-wrap gap-1.5">
                           {ICON_PICKER_OPTIONS.map((opt) => {
@@ -1741,7 +1839,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                       {/* Lilac Tone Picker */}
                       <div>
                         <span className="block text-[11px] font-semibold text-[#1E0A33] mb-1.5">
-                          Tono lila / morado del globito
+                          Tono lila / morado de la sección
                         </span>
                         <div className="flex flex-wrap gap-2">
                           {Object.values(CATEGORY_TONE_STYLES).map((tone) => {
@@ -1774,12 +1872,12 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                     {cloudCategories.length === 0 ? (
                       <div className="rounded-2xl bg-white border border-[#DFCFF0] p-7 text-center">
                         <p className="font-serif text-lg font-semibold text-[#1E0A33] mb-1">
-                          Aún no creaste globitos propios
+                          Aún no creaste apartados propios
                         </p>
                         <p className="text-xs text-[#4B3D5C]">
                           Cuando crees uno arriba (por ejemplo «Combos» o
-                          «Navidad»), aparecerá como un nuevo globito con su
-                          ícono y color en tu tienda.
+                          «Navidad»), aparecerá como una nueva pestaña con su
+                          ícono en tu tienda.
                         </p>
                       </div>
                     ) : (
@@ -1809,7 +1907,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                                   </p>
                                   <p className="text-xs text-[#5A4B6C]">
                                     {sec.active
-                                      ? 'Visible como globito'
+                                      ? 'Visible en el catálogo'
                                       : 'Oculta temporalmente'}
                                   </p>
                                 </div>
@@ -1840,7 +1938,7 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                                     setSectionTone(sec.tone ?? 'orquidea');
                                     setSectionMessage(null);
                                   }}
-                                  title="Editar globito"
+                                  title="Editar apartado"
                                   aria-label={`Editar ${sec.label}`}
                                   className="p-2 rounded-lg border border-[#D4BFEA] text-[#4B1D74] hover:bg-[#EFE6FA] cursor-pointer"
                                 >
@@ -1899,70 +1997,111 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                     </div>
                   ) : (
                     <ul className="space-y-2.5">
-                      {filteredCloud.map((item) => (
-                        <li
-                          key={item.id}
-                          className="rounded-xl bg-white border border-[#DFCFF0] p-3.5 flex items-center gap-3.5"
-                        >
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="w-14 h-14 rounded-lg object-cover bg-[#F5EFE8] border border-[#EFE6FA] shrink-0"
-                            referrerPolicy="no-referrer"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold text-[#1E0A33] truncate">
-                              {item.name}
-                            </p>
-                            <p className="text-xs text-[#5A4B6C] truncate">
-                              {item.subcategory} ·{' '}
-                              {item.isConsultPrice
-                                ? 'A consultar'
-                                : formatGs(item.price)}{' '}
-                              · {getProductImages(item).length}{' '}
-                              {getProductImages(item).length === 1 ? 'foto' : 'fotos'} ·{' '}
-                              {item.active ? 'Visible' : 'Oculto'}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => loadProductIntoForm(item, false)}
-                              title="Editar"
-                              aria-label={`Editar ${item.name}`}
-                              className="p-2 rounded-lg border border-[#D4BFEA] text-[#4B1D74] hover:bg-[#EFE6FA] cursor-pointer"
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleToggleCloudVisibility(item)}
-                              title={item.active ? 'Ocultar' : 'Mostrar'}
-                              aria-label={
-                                item.active
-                                  ? `Ocultar ${item.name}`
-                                  : `Mostrar ${item.name}`
-                              }
-                              className="p-2 rounded-lg border border-[#D4BFEA] text-[#4B1D74] hover:bg-[#EFE6FA] cursor-pointer"
-                            >
-                              {item.active ? (
-                                <Eye className="w-4 h-4" />
-                              ) : (
-                                <EyeOff className="w-4 h-4" />
+                      {filteredCloud.map((item) => {
+                        const isUnavailable = Boolean(item.isUnavailable);
+                        return (
+                          <li
+                            key={item.id}
+                            className="rounded-xl bg-white border border-[#DFCFF0] p-3.5 flex items-center gap-3.5"
+                          >
+                            <div className="relative w-14 h-14 rounded-lg overflow-hidden bg-[#F5EFE8] border border-[#EFE6FA] shrink-0">
+                              <img
+                                src={item.image}
+                                alt={item.name}
+                                className={`w-full h-full object-cover ${
+                                  isUnavailable ? 'opacity-65 grayscale-[30%]' : ''
+                                }`}
+                                referrerPolicy="no-referrer"
+                              />
+                              {isUnavailable && (
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[25deg] w-[140%] bg-red-600/95 text-white text-[7px] font-extrabold text-center py-0.5 uppercase tracking-wider"
+                                >
+                                  Agotado
+                                </span>
                               )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteCloudProduct(item)}
-                              title="Eliminar"
-                              aria-label={`Eliminar ${item.name}`}
-                              className="p-2 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </li>
-                      ))}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <p className="text-sm font-semibold text-[#1E0A33] truncate">
+                                  {item.name}
+                                </p>
+                                {isUnavailable && (
+                                  <span className="px-1.5 py-0.5 rounded bg-[#FEE2E2] text-[#991B1B] text-[10px] font-bold shrink-0">
+                                    No disp.
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-[#5A4B6C] truncate">
+                                {item.subcategory} ·{' '}
+                                {item.isConsultPrice
+                                  ? 'A consultar'
+                                  : formatGs(item.price)}{' '}
+                                · {getProductImages(item).length}{' '}
+                                {getProductImages(item).length === 1 ? 'foto' : 'fotos'} ·{' '}
+                                {item.active ? 'Visible' : 'Oculto'}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleCloudAvailability(item)}
+                                title={
+                                  isUnavailable
+                                    ? 'Volver a marcar disponible'
+                                    : 'Marcar como no disponible (franja roja)'
+                                }
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                                  isUnavailable
+                                    ? 'bg-red-600 border-red-600 text-white hover:bg-red-700'
+                                    : 'border-[#FCA5A5] text-[#991B1B] hover:bg-[#FEF2F2]'
+                                }`}
+                              >
+                                <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span className="hidden sm:inline">
+                                  {isUnavailable ? 'Disponible' : 'No disp.'}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => loadProductIntoForm(item, false)}
+                                title="Editar"
+                                aria-label={`Editar ${item.name}`}
+                                className="p-2 rounded-lg border border-[#D4BFEA] text-[#4B1D74] hover:bg-[#EFE6FA] cursor-pointer"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleCloudVisibility(item)}
+                                title={item.active ? 'Ocultar' : 'Mostrar'}
+                                aria-label={
+                                  item.active
+                                    ? `Ocultar ${item.name}`
+                                    : `Mostrar ${item.name}`
+                                }
+                                className="p-2 rounded-lg border border-[#D4BFEA] text-[#4B1D74] hover:bg-[#EFE6FA] cursor-pointer"
+                              >
+                                {item.active ? (
+                                  <Eye className="w-4 h-4" />
+                                ) : (
+                                  <EyeOff className="w-4 h-4" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCloudProduct(item)}
+                                title="Eliminar"
+                                aria-label={`Eliminar ${item.name}`}
+                                className="p-2 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </li>
+                        );
+                      })}
                     </ul>
                   )
                 ) : (
@@ -1970,22 +2109,45 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                     {filteredBase.map((base) => {
                       const override = cloudById.get(base.id);
                       const isVisible = override ? override.active : true;
+                      const isUnavailable =
+                        typeof override?.isUnavailable === 'boolean'
+                          ? override.isUnavailable
+                          : Boolean(base.isUnavailable);
                       const display = override ?? base;
                       return (
                         <li
                           key={base.id}
                           className="rounded-xl bg-white border border-[#DFCFF0] p-3.5 flex items-center gap-3.5"
                         >
-                          <img
-                            src={display.image}
-                            alt={display.name}
-                            className="w-14 h-14 rounded-lg object-cover bg-[#F5EFE8] border border-[#EFE6FA] shrink-0"
-                            referrerPolicy="no-referrer"
-                          />
+                          <div className="relative w-14 h-14 rounded-lg overflow-hidden bg-[#F5EFE8] border border-[#EFE6FA] shrink-0">
+                            <img
+                              src={display.image}
+                              alt={display.name}
+                              className={`w-full h-full object-cover ${
+                                isUnavailable ? 'opacity-65 grayscale-[30%]' : ''
+                              }`}
+                              referrerPolicy="no-referrer"
+                            />
+                            {isUnavailable && (
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[25deg] w-[140%] bg-red-600/95 text-white text-[7px] font-extrabold text-center py-0.5 uppercase tracking-wider"
+                              >
+                                Agotado
+                              </span>
+                            )}
+                          </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold text-[#1E0A33] truncate">
-                              {display.name}
-                            </p>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <p className="text-sm font-semibold text-[#1E0A33] truncate">
+                                {display.name}
+                              </p>
+                              {isUnavailable && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#FEE2E2] text-[#991B1B] text-[10px] font-bold shrink-0">
+                                  No disp.
+                                </span>
+                              )}
+                            </div>
                             <p className="text-xs text-[#5A4B6C] truncate">
                               {display.subcategory} ·{' '}
                               {display.isConsultPrice
@@ -1997,6 +2159,25 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
                             </p>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleBaseAvailability(base)}
+                              title={
+                                isUnavailable
+                                  ? 'Volver a marcar disponible'
+                                  : 'Marcar como no disponible (franja roja)'
+                              }
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                                isUnavailable
+                                  ? 'bg-red-600 border-red-600 text-white hover:bg-red-700'
+                                  : 'border-[#FCA5A5] text-[#991B1B] hover:bg-[#FEF2F2]'
+                              }`}
+                            >
+                              <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span className="hidden sm:inline">
+                                {isUnavailable ? 'Disponible' : 'No disp.'}
+                              </span>
+                            </button>
                             <button
                               type="button"
                               onClick={() => loadProductIntoForm(display, true)}

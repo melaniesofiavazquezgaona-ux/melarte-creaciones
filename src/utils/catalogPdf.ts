@@ -478,6 +478,34 @@ export async function generateCatalogPdf(
         doc.setLineWidth(0.3);
         doc.roundedRect(thumbX, thumbY, thumbSize, thumbSize, 1.8, 1.8, 'S');
 
+        if (product.isUnavailable) {
+          // Diagonal crimson ribbon across the 24x24 thumbnail from bottom-left to top-right
+          const s = thumbSize;
+          const band = 7.4;
+          doc.setFillColor(216, 32, 32);
+          doc.lines(
+            [
+              [0, band],
+              [band, 0],
+              [s - band, -(s - band)],
+              [0, -band],
+              [-band, 0],
+            ],
+            thumbX,
+            thumbY + s - band,
+            [1, 1],
+            'F',
+            true
+          );
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(5.5);
+          doc.setTextColor(255, 255, 255);
+          doc.text('NO DISPONIBLE', thumbX + s / 2 + 0.8, thumbY + s / 2 + 1.0, {
+            align: 'center',
+            angle: 45,
+          });
+        }
+
         // Middle Text Block
         let cursorY = y + 5.5;
 
@@ -495,27 +523,40 @@ export async function generateCatalogPdf(
 
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(10);
-        doc.setTextColor(75, 29, 116);
+        if (product.isUnavailable) {
+          doc.setTextColor(125, 112, 138);
+        } else {
+          doc.setTextColor(75, 29, 116);
+        }
         doc.text(priceMain, marginX + contentWidth - 3.5, cursorY, {
           align: 'right',
         });
 
-        const rawPriceSub = isWholesaleSection
-          ? cleanPdfText(product.priceNote ?? `c/u (min. ${product.minQty ?? 12} u.)`)
-          : cleanPdfText(product.priceNote ?? '');
-        const priceSub =
-          rawPriceSub &&
-          rawPriceSub !== priceMain &&
-          !(priceMain.startsWith('Desde ') && rawPriceSub.startsWith('Desde '))
-            ? rawPriceSub
-            : '';
-        if (priceSub && !product.isConsultPrice) {
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7.6);
-          doc.setTextColor(102, 72, 138);
-          doc.text(priceSub, marginX + contentWidth - 3.5, cursorY + 4.1, {
+        if (product.isUnavailable) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(7.4);
+          doc.setTextColor(185, 28, 28);
+          doc.text('(NO DISPONIBLE)', marginX + contentWidth - 3.5, cursorY + 4.1, {
             align: 'right',
           });
+        } else {
+          const rawPriceSub = isWholesaleSection
+            ? cleanPdfText(product.priceNote ?? `c/u (min. ${product.minQty ?? 12} u.)`)
+            : cleanPdfText(product.priceNote ?? '');
+          const priceSub =
+            rawPriceSub &&
+            rawPriceSub !== priceMain &&
+            !(priceMain.startsWith('Desde ') && rawPriceSub.startsWith('Desde '))
+              ? rawPriceSub
+              : '';
+          if (priceSub && !product.isConsultPrice) {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.6);
+            doc.setTextColor(102, 72, 138);
+            doc.text(priceSub, marginX + contentWidth - 3.5, cursorY + 4.1, {
+              align: 'right',
+            });
+          }
         }
 
         cursorY += nameLines.length * 4.2;

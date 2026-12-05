@@ -386,7 +386,9 @@ export function ProductModal({
                               active ? 'text-[#E6D6F5]' : 'text-[#2F104B]'
                             }`}
                           >
-                            {formatGs(variantEffectivePrice)}
+                            {product.isConsultPrice
+                              ? 'A consultar'
+                              : formatGs(variantEffectivePrice)}
                           </span>
                         </button>
                       );

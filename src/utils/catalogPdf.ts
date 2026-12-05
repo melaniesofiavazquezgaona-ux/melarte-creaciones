@@ -341,7 +341,11 @@ export async function generateCatalogPdf(
         const variantTextLines: string[] = [];
         if (variants.length > 0 && !hasVariantThumbs) {
           const variantSummary = variants
-            .map((v) => `${cleanPdfText(v.label)}: ${formatGs(v.price)}`)
+            .map((v) =>
+              product.isConsultPrice
+                ? `${cleanPdfText(v.label)} (a consultar)`
+                : `${cleanPdfText(v.label)}: ${formatGs(v.price)}`
+            )
             .join(' | ');
           const wrapped = doc.splitTextToSize(
             `Opciones: ${variantSummary}`,
@@ -640,8 +644,14 @@ export async function generateCatalogPdf(
             const vWrapped = doc.splitTextToSize(vLabel, colW - 15) as string[];
             doc.text(vWrapped.slice(0, 2), vTextX, vy + 4.4);
 
-            let variantPriceText = formatGs(v.price);
-            if (product.sizeGroups && product.sizeGroups.length > 0) {
+            let variantPriceText = product.isConsultPrice
+              ? 'A consultar'
+              : formatGs(v.price);
+            if (
+              !product.isConsultPrice &&
+              product.sizeGroups &&
+              product.sizeGroups.length > 0
+            ) {
               const allVariantSizePrices = product.sizeGroups.flatMap((g) =>
                 g.sizes.map((s) =>
                   getVariantSizePrice(product.price, s.priceDelta, v, s.label)

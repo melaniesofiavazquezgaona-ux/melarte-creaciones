@@ -1,6 +1,5 @@
 import remeraSoloPechoImg from '../assets/images/remera_solo_pecho_1795739794356.jpg';
 import remeraFrenteEspaldaImg from '../assets/images/remera_frente_espalda_1795739794323.jpg';
-import hoodieSoloPechoImg from '../assets/images/hoodie_solo_pecho_1795739795051.jpg';
 import hoodieFrenteEspaldaImg from '../assets/images/hoodie_frente_espalda_1795793024394.jpg';
 import ninoChicoPechoImg from '../assets/images/nino_chico_pecho_1795793022972.jpg';
 import ninoDisenoFrontalImg from '../assets/images/nino_diseno_frontal_1795793023047.jpg';
@@ -56,6 +55,7 @@ export interface ProductVariant {
   label: string;
   price: number;
   image?: string;
+  sizePrices?: Record<string, number>;
 }
 
 export interface SizeOption {
@@ -151,6 +151,23 @@ export const GARMENT_COLORS: ColorOption[] = [
 
 export function formatGs(value: number): string {
   return `${value.toLocaleString('es-PY')} Gs.`;
+}
+
+export function getVariantSizePrice(
+  basePrice: number,
+  sizeDelta: number,
+  variant?: Pick<ProductVariant, 'price' | 'sizePrices'>,
+  sizeLabel?: string
+): number {
+  if (
+    sizeLabel &&
+    variant?.sizePrices &&
+    typeof variant.sizePrices[sizeLabel] === 'number'
+  ) {
+    return Math.max(0, variant.sizePrices[sizeLabel]);
+  }
+  const anchor = variant ? variant.price : basePrice;
+  return Math.max(0, anchor + sizeDelta);
 }
 
 export function buildWhatsAppUrl(message: string): string {
@@ -1546,16 +1563,74 @@ export const PRODUCTS: ProductItem[] = [
       remeraSoloPechoImg,
       '/assets/catalog/p40_2_3733.jpg',
       '/assets/catalog/p40_3_3736.jpg',
-      '/assets/catalog/p40_4_3739.jpg',
       remeraFrenteEspaldaImg,
     ],
     variants: [
-      { label: 'Solo en el pecho (chico)', price: 70000, image: remeraSoloPechoImg },
-      { label: 'Diseño mediano', price: 85000, image: '/assets/catalog/p40_2_3733.jpg' },
-      { label: 'Solo un lado (grande)', price: 100000, image: '/assets/catalog/p40_1_3730.jpg' },
-      { label: 'Diseño "Only You"', price: 100000, image: '/assets/catalog/p40_4_3739.jpg' },
-      { label: 'Frente chico y espalda grande', price: 120000, image: '/assets/catalog/p40_3_3736.jpg' },
-      { label: 'Frente y espalda completo', price: 135000, image: remeraFrenteEspaldaImg },
+      {
+        label: 'Diseño pequeño (en el pecho)',
+        price: 70000,
+        image: remeraSoloPechoImg,
+        sizePrices: {
+          P: 70000,
+          M: 75000,
+          G: 80000,
+          XG: 85000,
+          XXG: 90000,
+          XXXG: 100000,
+        },
+      },
+      {
+        label: 'Diseño mediano',
+        price: 85000,
+        image: '/assets/catalog/p40_2_3733.jpg',
+        sizePrices: {
+          P: 85000,
+          M: 90000,
+          G: 95000,
+          XG: 100000,
+          XXG: 110000,
+          XXXG: 120000,
+        },
+      },
+      {
+        label: 'Solo un lado (diseño grande)',
+        price: 100000,
+        image: '/assets/catalog/p40_1_3730.jpg',
+        sizePrices: {
+          P: 100000,
+          M: 105000,
+          G: 110000,
+          XG: 120000,
+          XXG: 130000,
+          XXXG: 140000,
+        },
+      },
+      {
+        label: 'Frente pequeño y espalda grande',
+        price: 120000,
+        image: '/assets/catalog/p40_3_3736.jpg',
+        sizePrices: {
+          P: 120000,
+          M: 125000,
+          G: 130000,
+          XG: 145000,
+          XXG: 160000,
+          XXXG: 180000,
+        },
+      },
+      {
+        label: 'Diseño mediano + grande',
+        price: 135000,
+        image: remeraFrenteEspaldaImg,
+        sizePrices: {
+          P: 135000,
+          M: 140000,
+          G: 145000,
+          XG: 160000,
+          XXG: 175000,
+          XXXG: 195000,
+        },
+      },
     ],
     colorPalette: 'prenda',
     customPlaceholder: 'Ej: Diseño o frase deseada, ubicación (pecho/frente/espalda)',
@@ -1576,13 +1651,13 @@ export const PRODUCTS: ProductItem[] = [
           { label: 'Talle 2', priceDelta: 5000 },
           { label: 'Talle 4', priceDelta: 7000 },
           { label: 'Talle 6', priceDelta: 10000 },
-          { label: 'Talle 10', priceDelta: 12000 },
-          { label: 'Talle 12', priceDelta: 15000 },
-          { label: 'Talle 14', priceDelta: 18000 },
+          { label: 'Talle 10', priceDelta: 15000 },
+          { label: 'Talle 12', priceDelta: 18000 },
+          { label: 'Talle 14', priceDelta: 21000 },
         ],
       },
     ],
-    description: 'Apartado exclusivo para niños y bebés: body y remeras personalizadas con diseño chico en el pecho, diseño frontal o frente chico y espalda grande.',
+    description: 'Apartado exclusivo para niños y bebés: body y remeras personalizadas con diseño pequeño en el pecho, diseño frontal o frente chico y espalda grande.',
     image: ninoDisenoFrontalImg,
     images: [
       ninoDisenoFrontalImg,
@@ -1590,9 +1665,48 @@ export const PRODUCTS: ProductItem[] = [
       ninoFrenteEspaldaImg,
     ],
     variants: [
-      { label: 'Chico en el pecho', price: 50000, image: ninoChicoPechoImg },
-      { label: 'Diseño frontal', price: 60000, image: ninoDisenoFrontalImg },
-      { label: 'Frente chico y espalda grande', price: 75000, image: ninoFrenteEspaldaImg },
+      {
+        label: 'Pequeño en el pecho',
+        price: 50000,
+        image: ninoChicoPechoImg,
+        sizePrices: {
+          Body: 50000,
+          'Talle 2': 55000,
+          'Talle 4': 57000,
+          'Talle 6': 60000,
+          'Talle 10': 65000,
+          'Talle 12': 68000,
+          'Talle 14': 71000,
+        },
+      },
+      {
+        label: 'Diseño frontal',
+        price: 60000,
+        image: ninoDisenoFrontalImg,
+        sizePrices: {
+          Body: 60000,
+          'Talle 2': 65000,
+          'Talle 4': 67000,
+          'Talle 6': 70000,
+          'Talle 10': 75000,
+          'Talle 12': 78000,
+          'Talle 14': 81000,
+        },
+      },
+      {
+        label: 'Frente chico y espalda grande',
+        price: 75000,
+        image: ninoFrenteEspaldaImg,
+        sizePrices: {
+          Body: 75000,
+          'Talle 2': 80000,
+          'Talle 4': 82000,
+          'Talle 6': 85000,
+          'Talle 10': 90000,
+          'Talle 12': 92000,
+          'Talle 14': 95000,
+        },
+      },
     ],
     colorPalette: 'prenda',
     customPlaceholder: 'Ej: Nombre del niño/a, temática o dibujo en frente/espalda',
@@ -1601,53 +1715,87 @@ export const PRODUCTS: ProductItem[] = [
     id: 'hoodie-personalizado',
     name: 'Hoodie Personalizado Algodón Frizado',
     category: 'sublimacion',
-    subcategory: 'Indumentaria',
-    price: 110000,
-    priceNote: 'Desde 110.000 Gs.',
-    sizeInfo: 'P al XXXG · Body y 2 al 14',
+    subcategory: 'Indumentaria Adulto',
+    price: 170000,
+    priceNote: 'Desde 170.000 Gs.',
+    sizeInfo: 'P · M · G · XG · XXG · XXXG',
     sizeGroups: [
       {
         group: 'Adulto',
         sizes: [
           { label: 'P', priceDelta: 0 },
-          { label: 'M', priceDelta: 5000 },
-          { label: 'G', priceDelta: 10000 },
-          { label: 'XG', priceDelta: 20000 },
-          { label: 'XXG', priceDelta: 30000 },
-          { label: 'XXXG', priceDelta: 40000 },
-        ],
-      },
-      {
-        group: 'Niño / Bebé',
-        sizes: [
-          { label: 'Body', priceDelta: -35000 },
-          { label: 'Talle 2', priceDelta: -30000 },
-          { label: 'Talle 4', priceDelta: -27000 },
-          { label: 'Talle 6', priceDelta: -24000 },
-          { label: 'Talle 8', priceDelta: -20000 },
-          { label: 'Talle 10', priceDelta: -16000 },
-          { label: 'Talle 12', priceDelta: -12000 },
-          { label: 'Talle 14', priceDelta: -8000 },
+          { label: 'M', priceDelta: 15000 },
+          { label: 'G', priceDelta: 25000 },
+          { label: 'XG', priceDelta: 40000 },
+          { label: 'XXG', priceDelta: 60000 },
+          { label: 'XXXG', priceDelta: 80000 },
         ],
       },
     ],
-    description: 'Canguro en algodón frizado suave y abrigado para adulto, niño o bebé. El costo varía según el talle y el tamaño del diseño.',
+    description: 'Canguro en algodón frizado 100% suave y abrigado exclusivamente para adulto. El costo varía según el talle y el tamaño del diseño.',
     image: '/assets/catalog/p41_2_3773.jpg',
     images: [
-      hoodieSoloPechoImg,
       '/assets/catalog/p41_4_3779.jpg',
+      '/assets/catalog/p41_2_3773.jpg',
       '/assets/catalog/p41_3_3776.jpg',
       hoodieFrenteEspaldaImg,
     ],
     variants: [
-      { label: 'Solo en el pecho (chico)', price: 145000, image: hoodieSoloPechoImg },
-      { label: 'Diseño mediano', price: 165000, image: '/assets/catalog/p41_4_3779.jpg' },
-      { label: 'Solo un lado (grande)', price: 185000, image: '/assets/catalog/p41_2_3773.jpg' },
-      { label: 'Frente chico y espalda grande', price: 210000, image: '/assets/catalog/p41_3_3776.jpg' },
-      { label: 'Frente y espalda completo', price: 225000, image: hoodieFrenteEspaldaImg },
+      {
+        label: 'Diseño mediano',
+        price: 170000,
+        image: '/assets/catalog/p41_4_3779.jpg',
+        sizePrices: {
+          P: 170000,
+          M: 185000,
+          G: 195000,
+          XG: 210000,
+          XXG: 230000,
+          XXXG: 250000,
+        },
+      },
+      {
+        label: 'Solo un lado grande',
+        price: 190000,
+        image: '/assets/catalog/p41_2_3773.jpg',
+        sizePrices: {
+          P: 190000,
+          M: 200000,
+          G: 220000,
+          XG: 240000,
+          XXG: 260000,
+          XXXG: 280000,
+        },
+      },
+      {
+        label: 'Frente chico y espalda grande',
+        price: 230000,
+        image: '/assets/catalog/p41_3_3776.jpg',
+        sizePrices: {
+          P: 230000,
+          M: 250000,
+          G: 260000,
+          XG: 275000,
+          XXG: 290000,
+          XXXG: 305000,
+        },
+      },
+      {
+        label: 'Frente mediano + atrás grande',
+        price: 250000,
+        image: hoodieFrenteEspaldaImg,
+        sizePrices: {
+          P: 250000,
+          M: 275000,
+          G: 295000,
+          XG: 310000,
+          XXG: 325000,
+          XXXG: 345000,
+        },
+      },
     ],
     colorPalette: 'prenda',
-    customPlaceholder: 'Ej: Diseño deseado, ubicación (pecho/frente/espalda)',
+    customPlaceholder: 'Ej: Diseño deseado, ubicación (frente/espalda)',
   },
   {
     id: 'keppi-red-mayor',

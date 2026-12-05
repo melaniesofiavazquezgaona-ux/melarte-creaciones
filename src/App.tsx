@@ -14,7 +14,13 @@ import {
   PurpleHeartBurstLayer,
   createPurpleHeartBurst,
 } from './components/PurpleHeartBurst';
-import { CATEGORIES, CategoryId, PRODUCTS, ProductItem } from './data/catalog';
+import {
+  CATEGORIES,
+  CategoryId,
+  PRODUCTS,
+  ProductItem,
+  getVariantSizePrice,
+} from './data/catalog';
 import {
   CloudCategoryDoc,
   CloudProductDoc,
@@ -205,12 +211,16 @@ export default function App() {
     if (product.isUnavailable) return;
     const firstVariant = product.variants?.[0];
     const firstSize = product.sizeGroups?.[0]?.sizes[0];
-    const basePrice = firstVariant ? firstVariant.price : product.price;
     addOrderEntry({
       product,
       variantLabel: firstVariant?.label,
       selectedSize: firstSize?.label,
-      unitPrice: Math.max(0, basePrice + (firstSize?.priceDelta ?? 0)),
+      unitPrice: getVariantSizePrice(
+        product.price,
+        firstSize?.priceDelta ?? 0,
+        firstVariant,
+        firstSize?.label
+      ),
       quantity: product.minQty ?? 1,
       selectedColor:
         product.colorPalette === 'hilo'

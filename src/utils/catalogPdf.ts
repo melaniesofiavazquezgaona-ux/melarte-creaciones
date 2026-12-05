@@ -5,6 +5,7 @@ import {
   SOCIAL_HANDLE,
   WHATSAPP_DISPLAY,
   formatGs,
+  getVariantSizePrice,
 } from '../data/catalog';
 
 function cleanPdfText(input: string): string {
@@ -366,9 +367,17 @@ export async function generateCatalogPdf(
         const sizeTableSpecs: SizeTableSpec[] = [];
         const tableW = contentWidth - 7;
         if (product.sizeGroups && product.sizeGroups.length > 0) {
-          const tableRowsSource =
+          const tableRowsSource: Array<{
+            label: string;
+            price: number;
+            sizePrices?: Record<string, number>;
+          }> =
             variants.length > 0
-              ? variants.map((v) => ({ label: v.label, price: v.price }))
+              ? variants.map((v) => ({
+                  label: v.label,
+                  price: v.price,
+                  sizePrices: v.sizePrices,
+                }))
               : [{ label: product.name, price: product.price }];
 
           product.sizeGroups.forEach((grp) => {
@@ -388,7 +397,9 @@ export async function generateCatalogPdf(
               const clampedLines = labelLines.slice(0, 2);
               const rowHeight = clampedLines.length >= 2 ? 7.6 : 5.6;
               const prices = grp.sizes.map((s) =>
-                formatGs(Math.max(0, src.price + s.priceDelta))
+                formatGs(
+                  getVariantSizePrice(product.price, s.priceDelta, src, s.label)
+                )
               );
               return { labelLines: clampedLines, prices, rowHeight };
             });
@@ -632,7 +643,9 @@ export async function generateCatalogPdf(
             let variantPriceText = formatGs(v.price);
             if (product.sizeGroups && product.sizeGroups.length > 0) {
               const allVariantSizePrices = product.sizeGroups.flatMap((g) =>
-                g.sizes.map((s) => Math.max(0, v.price + s.priceDelta))
+                g.sizes.map((s) =>
+                  getVariantSizePrice(product.price, s.priceDelta, v, s.label)
+                )
               );
               const minForVariant =
                 allVariantSizePrices.length > 0

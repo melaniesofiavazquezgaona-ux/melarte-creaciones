@@ -17,6 +17,7 @@ import {
   buildWhatsAppUrl,
   formatGs,
   getProductImages,
+  getVariantSizePrice,
 } from '../data/catalog';
 import { renderCategoryIcon } from './CategoryGlobitoMeta';
 import { CraftBackdropDoodles } from './CraftBackdropDoodles';
@@ -444,8 +445,6 @@ export function CatalogSection({
                           {product.sizeGroups && product.sizeGroups.length > 0 && (
                             <div className="rounded-xl bg-[#F8F3FE] border border-[#E5D7F5] px-3 py-2 space-y-1.5 mb-1">
                               {product.sizeGroups.map((grp) => {
-                                const anchor =
-                                  product.variants?.[0]?.price ?? product.price;
                                 return (
                                   <div key={grp.group} className="space-y-1">
                                     <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#4B1D74]">
@@ -462,7 +461,12 @@ export function CatalogSection({
                                           </strong>
                                           <span>
                                             {formatGs(
-                                              Math.max(0, anchor + s.priceDelta)
+                                              getVariantSizePrice(
+                                                product.price,
+                                                s.priceDelta,
+                                                product.variants?.[0],
+                                                s.label
+                                              )
                                             )}
                                           </span>
                                         </span>

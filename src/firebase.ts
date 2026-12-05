@@ -240,20 +240,27 @@ export function mergeCatalogProducts(
       mergedBase.push(base);
     } else if (override.active) {
       const mergedVariants = base.variants
-        ? base.variants.map((v, idx) => ({
-            ...v,
-            price:
+        ? base.variants.map((v, idx) => {
+            const nextPrice =
               Array.isArray(override.variantPrices) &&
               typeof override.variantPrices[idx] === 'number'
                 ? override.variantPrices[idx]
-                : v.price,
-            image:
-              Array.isArray(override.variantImages) &&
-              typeof override.variantImages[idx] === 'string' &&
-              override.variantImages[idx].trim().length > 0
-                ? override.variantImages[idx].trim()
-                : v.image,
-          }))
+                : v.price;
+            return {
+              ...v,
+              price: nextPrice,
+              sizePrices:
+                override.sizeDeltas || nextPrice !== v.price
+                  ? undefined
+                  : v.sizePrices,
+              image:
+                Array.isArray(override.variantImages) &&
+                typeof override.variantImages[idx] === 'string' &&
+                override.variantImages[idx].trim().length > 0
+                  ? override.variantImages[idx].trim()
+                  : v.image,
+            };
+          })
         : base.variants;
 
       const mergedSizeGroups =

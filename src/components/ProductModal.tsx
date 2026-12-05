@@ -19,6 +19,7 @@ import {
   buildWhatsAppUrl,
   formatGs,
   getProductImages,
+  getVariantSizePrice,
 } from '../data/catalog';
 
 export interface CustomOrderPayload {
@@ -109,8 +110,12 @@ export function ProductModal({
     ?.flatMap((grp) => grp.sizes)
     .find((s) => s.label === selectedSize);
   const sizeDelta = activeSizeOption?.priceDelta ?? 0;
-  const baseVariantPrice = activeVariant ? activeVariant.price : product.price;
-  const unitPrice = Math.max(0, baseVariantPrice + sizeDelta);
+  const unitPrice = getVariantSizePrice(
+    product.price,
+    sizeDelta,
+    activeVariant,
+    selectedSize || undefined
+  );
   const minQty = product.minQty ?? 1;
   const total = unitPrice * quantity;
 
@@ -345,7 +350,12 @@ export function ProductModal({
                   <div className="grid grid-cols-1 gap-2">
                     {product.variants.map((v, idx) => {
                       const active = idx === selectedVariantIdx;
-                      const variantEffectivePrice = Math.max(0, v.price + sizeDelta);
+                      const variantEffectivePrice = getVariantSizePrice(
+                        product.price,
+                        sizeDelta,
+                        v,
+                        selectedSize || undefined
+                      );
                       return (
                         <button
                           key={v.label}
@@ -406,7 +416,12 @@ export function ProductModal({
                       <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
                         {grp.sizes.map((size) => {
                           const isSelected = selectedSize === size.label;
-                          const sizePrice = Math.max(0, baseVariantPrice + size.priceDelta);
+                          const sizePrice = getVariantSizePrice(
+                            product.price,
+                            size.priceDelta,
+                            activeVariant,
+                            size.label
+                          );
                           return (
                             <button
                               key={size.label}
@@ -447,7 +462,11 @@ export function ProductModal({
                       </span>
                     </div>
                     {product.sizeGroups.map((grp) => {
-                      const rows =
+                      const rows: Array<{
+                        label: string;
+                        price: number;
+                        sizePrices?: Record<string, number>;
+                      }> =
                         product.variants && product.variants.length > 0
                           ? product.variants
                           : [{ label: product.name, price: product.price }];
@@ -496,9 +515,11 @@ export function ProductModal({
                                         {v.label}
                                       </td>
                                       {grp.sizes.map((s) => {
-                                        const cellPrice = Math.max(
-                                          0,
-                                          v.price + s.priceDelta
+                                        const cellPrice = getVariantSizePrice(
+                                          product.price,
+                                          s.priceDelta,
+                                          v,
+                                          s.label
                                         );
                                         const isCellActive =
                                           isRowSelected && selectedSize === s.label;
